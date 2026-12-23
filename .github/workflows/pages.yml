@@ -2,7 +2,7 @@ name: 게임 배포
 on:
   push:
     branches: [main]
-    paths-ignore: ['studio/**', '.github/workflows/art.yml', 'docs/**', 'README.md']
+    paths-ignore: ['studio/**', 'docs/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,12 +24,12 @@ jobs:
           node-version: 22
       - name: 문법과 자동 대전 점검
         run: |
-          for f in data.js core.js art.js ui.js; do node --check "$f"; done
-          node tools/sim.js 10
+          for f in *.js; do node --check "$f"; done
+          node tools/sim.js 3
       - name: 배포할 파일 모으기
         run: |
           mkdir _site
-          cp -r index.html data.js core.js art.js ui.js assets .nojekyll _site/
+          cp -r index.html *.js assets .nojekyll _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

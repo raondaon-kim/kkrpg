@@ -1,10 +1,10 @@
 // data.js 의 시나리오와 인물을 문서로 내보낸다: node tools/docs.js
-require('../data.js'); const fs = require('fs'), path = require('path'), D = DATA, out = f => path.join(__dirname, '..', 'docs', f);
+require('./load.js')(); const fs = require('fs'), path = require('path'), D = DATA, out = f => path.join(__dirname, '..', 'docs', f);
 let n = 0; const N = { wu: '오(붉은색)', wei: '위(파란색)', shu: '촉(초록색)', etc: '군웅(갈색)' };
 const clean = s => s.replace(/\n/g, ' ');
 let s = `# 「붉은 두건」 전체 시나리오
 
-> 이 문서는 \`data.js\`에서 자동으로 만들어집니다. 내용을 고칠 때는 \`data.js\`를 고치고 \`node tools/docs.js\`를 실행하세요.
+> 결말까지 모두 적혀 있습니다. 이 문서는 게임 데이터(\`data.js\`, \`act2.js\`~\`act6.js\`)에서 자동으로 만들어집니다. 내용을 고칠 때는 데이터를 고치고 \`node tools/docs.js\`를 실행하세요.
 
 ## 어디서 시작하는가
 
@@ -29,10 +29,8 @@ let s = `# 「붉은 두건」 전체 시나리오
 ## 28전 구성
 
 `;
-for (const a of D.STORY) { s += `### ${a.act} (${a.y})\n\n${a.sum}\n\n| # | 전투 | 연도 | 상대 | 역사 | 이 이야기 |\n|---|---|---|---|---|---|\n`; for (const b of a.b) { n++; s += `| ${n}${n <= D.STAGES.length ? ' ✔' : ''} | ${b[0]} | ${b[1]} | ${N[b[2]]} ${b[3]} | ${clean(b[4])} | ${clean(b[5])} |\n`; } s += '\n'; }
-s += `✔ 표시는 지금 플레이할 수 있는 전투입니다.
-
-## 구현한 네 전투
+for (const a of D.STORY) { s += `### ${a.act} (${a.y})\n\n${a.sum}\n\n| # | 전투 | 연도 | 상대 | 역사 | 이 이야기 |\n|---|---|---|---|---|---|\n`; for (const b of a.b) { n++; s += `| ${n} | ${D.STAGES[n - 1].title} (${b[0]}) | ${b[1]} | ${N[b[2]]} ${b[3]} | ${clean(b[4])} | ${clean(b[5])} |\n`; } s += '\n'; }
+s += `## 전투별 설명
 
 `;
 for (const t of D.STAGES) s += `### ${t.no}. ${t.title} — ${t.year} ${t.place}\n\n${t.brief.join('\n\n')}\n\n- 승리: ${t.goal}\n- 패배: ${t.lose}\n- 특징: ${t.side}\n\n**역사에서는** ${t.history}\n\n`;
@@ -52,21 +50,9 @@ s += `## 참고한 조조전 MOD
 - [양인 전투](https://thewiki.kr/w/양인%20전투) (더위키)
 - [삼국지 조조전/MOD](https://namu.wiki/w/삼국지%20조조전/MOD) (나무위키)
 
-5화 이후의 연도와 결과는 구현할 때 전투별로 다시 확인합니다.
+5화 이후의 연도, 나이, 결과는 정사 기록에 대한 일반 지식으로 썼고, 전투마다 원문을 대조한 것은 아닙니다. 책이나 강의에 쓰실 때는 다시 확인하세요.
 `;
 fs.writeFileSync(out('SCENARIO.md'), s);
-let c = `# 인물 정리\n\n> \`data.js\`에서 자동으로 만들어집니다.\n\n`;
-for (const [k, t] of [['wu', '손가 사람들'], ['etc', '맞서거나 스쳐 가는 사람들']]) { c += `## ${t}\n\n| 이름 | 한자·자 | 생몰 | 등장 | 소개 |\n|---|---|---|---|---|\n`; for (const w of Object.values(D.WHO)) if (w.role && w.nat === k) c += `| ${w.n} | ${w.h} | ${w.life} | ${/\d/.test(w.in) ? w.in + '화' : w.in} | ${w.role} |\n`; c += '\n'; }
-c += `## 앞으로 나올 주요 인물
-
-| 나라 | 인물 | 등장 예정 |
-|---|---|---|
-| 오 | 한당, 여범, 우번, 대교, 소교 | 1장 |
-| 오 | 감녕, 능통, 노숙, 여몽 | 2장 |
-| 오 | 육손, 주연, 주환, 서성, 정봉 | 3~5장 |
-| 위 | 조조, 조인, 장료, 이전, 악진, 진등 | 2~3장 |
-| 위 | 조비, 조휴, 만총, 사마의 | 4~5장 |
-| 촉 | 유비, 관우, 장비, 조운, 제갈량 | 2~4장 |
-| 촉 | 위연, 강유, 유선 | 종막 |
-`;
-fs.writeFileSync(out('CHARACTERS.md'), c); console.log('docs 생성', n, '전투');
+let c = `# 인물 정리\n\n> 게임 데이터에서 자동으로 만들어집니다.\n\n`;
+for (const [k, t] of [['wu', '오'], ['wei', '위'], ['shu', '촉'], ['etc', '군웅']]) { c += `## ${t}\n\n| 이름 | 한자·자 | 생몰 | 등장 | 소개 |\n|---|---|---|---|---|\n`; for (const w of Object.values(D.WHO)) if (w.role && w.nat === k) c += `| ${w.n} | ${w.h || ''} | ${w.life} | ${/\d$/.test(w.in) ? w.in + '화' : w.in} | ${w.role} |\n`; c += '\n'; }
+fs.writeFileSync(out('CHARACTERS.md'), c);

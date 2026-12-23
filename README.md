@@ -1,15 +1,18 @@
 # 붉은 두건 (kkrpg)
 
+![붉은 두건](assets/art/title.webp)
+
 삼국지 오나라 손가의 이야기를 다룬 웹 턴제 전략 RPG입니다. 손견의 죽음까지는 역사 그대로, 그 뒤로는 손책이 살아남아 천하통일에 이르는 가상 역사입니다.
 
 **바로 실행:** https://raondaon-kim.github.io/kkrpg/
 
-## 지금 할 수 있는 것
+## 내용
 
-- 전투 4개: 양인, 현산, 우저, 신정·곡아
-- 병사 7종 고용, 10 대 10 전투 장면, 이동한 자리 옆에 뜨는 명령 메뉴
-- 책략 11종, 손책과 주유의 전직 2갈래씩
-- 28전 전체 시나리오와 인물 소개 (게임 안과 `docs/`에서)
+- 191년 양인부터 238년 검각까지 **28화, 결말까지** 플레이
+- 점령, 방어, 추격, 호위, 탈출, 화공 등 전투마다 다른 목표와 사건
+- 움직일 수 있는 장수 18명과 병사 7종, 책략 18종, 전직, 이야기 선택지
+- 손으로 그린 듯한 초상화 105명, 전장 28장, 이야기 그림 22장, 10 대 10 전투 장면
+- 진행은 브라우저에 자동 저장 (전투 단위)
 
 나라 색: 오 붉은색, 위 파란색, 촉 초록색, 그 밖의 세력 갈색
 
@@ -25,39 +28,41 @@
 
 ## 구조
 
-빌드 단계가 없습니다. `index.html`을 열면 바로 실행됩니다.
+빌드 단계가 없습니다. 폴더를 웹 서버로 열면 실행됩니다: `python3 -m http.server`
 
 | 파일 | 역할 |
 |---|---|
-| `data.js` | 병종, 장수, 책략, 맵, 이벤트, 대사, 전체 시나리오. **내용은 여기만 고치면 됩니다** |
+| `data.js` | 지형, 병종, 기본 책략, 1~4화, 전체 줄거리 |
+| `cast.js` | 5화 이후의 인물, 병과, 책략, 합류와 전직 시기 |
+| `act2.js` ~ `act6.js` | 5~28화 전투와 대사, 결말. `act6.js` 끝의 `TUNE`에서 난이도와 군자금을 조절 |
+| `land.js` | 지도를 붓질하듯 만드는 도구 (`hill`, `wood`, `river`, `road`, `city` …) |
 | `core.js` | 전투 규칙과 AI. 화면을 모르는 순수 로직 |
-| `art.js` | 모든 그래픽. `unit`, `face`, `map`을 바꾸면 이미지 에셋으로 교체 가능 |
-| `ui.js` | 화면, 입력, 연출, 소리 |
-| `tools/sim.js` | 자동 대전으로 난이도 점검: `node tools/sim.js 200` |
-| `tools/docs.js` | `docs/` 문서 생성: `node tools/docs.js` |
-| `tools/fonts.sh` | 대사를 고친 뒤 글꼴 다시 줄이기 |
+| `art.js` `ui.js` | 그림 불러오기 / 화면, 입력, 연출, 소리 |
+| `assets/` | 초상화, 병사, 전장, 배경, 이야기 그림, 효과, 글꼴 |
+| `tools/sim.js` | 자동 대전으로 난이도 점검: `node tools/sim.js 40 12 13` |
+| `tools/play.py` | 브라우저에서 처음부터 끝까지 자동 플레이하며 오류 찾기 |
+| `tools/docs.js` `tools/fonts.sh` | 문서 만들기 / 대사를 고친 뒤 글꼴 줄이기 |
+| `studio/` | 그림을 만들고 합치는 도구 |
 
-### 전투 추가하기
-
-`data.js`에 전투 객체를 하나 만들고 `STAGES`에 넣습니다. 이벤트는 조건과 결과로 씁니다.
+### 사건 쓰는 법
 
 ```js
-{ id: 'lb', when: 'P', turn: 3, do: [
-  { say: [['lubu', '성에서 손견이 쏟아져 나온다!']] },
-  { leave: 'lubu' },                            // 퇴장
-  { deb: { cmd: 'huzhen', mute: 1, slow: 2 } }, // 혼란
+{ id: 'wind', when: 'P', turn: 4, do: [
+  { say: T(`zhouyu: 바람이 돌았네. 불을 놓게!`) },
+  { burn: { on: 'w', dmg: 4 } },                 // 강 위의 적을 태운다
 ] }
 ```
 
-조건: `when`+`turn`, `dead`, `on`(타일 점령), `zone`, `any`(여럿 중 하나)
-결과: `say`, `spawn`, `leave`, `fall`(전사와 부대 승계), `deb`, `goal`(목표 변경), `gold`, `flag`, `trap`
-
-새 글자가 들어가면 `tools/fonts.sh`를 한 번 실행하세요. 실행하지 않아도 게임은 되지만 새 글자가 다른 글꼴로 보입니다.
+- 조건: `when`+`turn`, `dead`, `on`(본영 점령), `enter`+`box`(구역에 들어감), `hurt`, `lost`, `any`(여럿 중 하나), `need`/`not`(선택 결과)
+- 결과: `say`, `spawn`, `leave`, `deb`, `burn`, `hp`, `order`(AI 바꾸기), `turncoat`, `goal`, `gold`, `flag`, `fall`, `trap`
+- 승리: `kill`, `turns`, `seize`, `exit`
+- 대사 안에서 `?물음|답=깃발|답=깃발` 은 선택지, `!duel a b` 는 일기토, `@그림이름` 은 이야기 그림
 
 ## 배포
 
-`main`에 올리면 GitHub Actions가 데이터와 규칙을 점검한 뒤 GitHub Pages로 배포합니다.
+`main`에 올리면 GitHub Actions가 문법과 자동 대전을 점검한 뒤 GitHub Pages로 배포합니다.
 
-## 글꼴
+## 그림과 글꼴
 
-[Galmuri](https://github.com/quiple/galmuri) (SIL OFL 1.1). 라이선스는 `assets/GALMURI-LICENSE.txt`에 있습니다.
+- 초상화, 병사, 배경, 소품, 이야기 그림은 **이미지 생성 AI(OpenAI Codex)로 만들었습니다.** 전장은 그 소품을 지도에 맞춰 프로그램으로 합성했습니다.
+- 글꼴: 고운바탕, 송명 (SIL OFL 1.1). 라이선스는 `assets/font/`에 있습니다.
