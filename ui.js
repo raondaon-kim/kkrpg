@@ -316,7 +316,7 @@
   // 부대 바로 옆에 창을 붙인다. 자리가 없으면 반대편으로 넘긴다.
   function beside(el, u) {
     const z = zoom, N = $('view'), x = (u.x * T - cam.x) * z, y = (u.y * V - cam.y) * z, w = el.offsetWidth, h = el.offsetHeight, W = N.clientWidth, H = N.clientHeight, q = T * z;
-    let l = x + q + 12, t = y + q / 2 - h / 2; if (l + w > W - 8) l = x - w - 12; if (l < 8) { l = Math.max(8, Math.min(W - w - 8, x + q / 2 - w / 2)); t = y + q + 14 + h > H ? y - h - 14 : y + q + 14; }
+    let l = x + q + 12, t = y + q / 2 - h / 2; const tg = el.id === 'menu' && S ? C.targets(S, u) : [], left = tg.filter(v => v.x > u.x).length > tg.filter(v => v.x < u.x).length; if ((left && x - w - 12 >= 8) || l + w > W - 8) l = x - w - 12; // 적이 있는 쪽은 가리지 않는다 if (l < 8) { l = Math.max(8, Math.min(W - w - 8, x + q / 2 - w / 2)); t = y + q + 14 + h > H ? y - h - 14 : y + q + 14; }
     el.style.left = Math.round(l) + 'px'; el.style.top = Math.round(Math.max(8, Math.min(H - h - 8, t))) + 'px';
   }
   const tell = t => { const d = $('desc'); d.textContent = t || ''; d.hidden = !t; };
