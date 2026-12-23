@@ -1,0 +1,72 @@
+name: 그림 만들기
+# studio/ 의 지시서로 그림을 만들어 art-out 브랜치에 올린다. 직접 실행할 때만 돈다.
+on:
+  workflow_dispatch:
+    inputs:
+      kind: { description: 'ai 또는 map', default: ai }
+      jobs: { description: 'studio/jobs 의 파일 이름, 또는 전투 번호 목록', required: true }
+      shards: { description: '동시에 돌릴 기계 수 목록(JSON)', default: '[0]' }
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        k: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        if: inputs.kind == 'ai'
+        with: { path: models, key: flux2-klein-4b-q8-v1 }
+      - name: 모델과 실행기 준비
+        if: inputs.kind == 'ai'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p models && cd models
+          for u in unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_0.gguf Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors; do
+            [ -s "$(basename $u)" ] || curl -sL --retry 4 -o "$(basename $u)" "https://huggingface.co/$u"; done; cd ..
+          gh release download -R leejet/stable-diffusion.cpp -p '*Linux-Ubuntu-24.04-x86_64.zip' -D dl; ls dl; unzip -q "$(ls dl/*.zip | head -1)" -d sd; find sd -type f | head; chmod -R +x sd
+          sudo apt-get install -y -qq libgomp1 > /dev/null
+      - name: AI 그림
+        if: inputs.kind == 'ai'
+        run: |
+          export SD=$(find $PWD/sd -type f \( -name sd-cli -o -name sd \) | head -1); export LD_LIBRARY_PATH=$(dirname $SD)
+          N=$(echo '${{ inputs.shards }}' | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
+          python3 studio/gen.py studio/jobs/${{ inputs.jobs }}.json ${{ matrix.k }} $N out
+          pip install -q pillow && python3 - <<'P'
+          import glob
+          from PIL import Image
+          for f in glob.glob('out/*.png'): Image.open(f).save(f[:-3]+'webp', quality=95, method=6)
+          P
+          rm -f out/*.png
+      - name: 전장 렌더링
+        if: inputs.kind == 'map'
+        run: |
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+          echo "preinstalled: $(python3 --version)"
+      - uses: actions/setup-python@v5
+        if: inputs.kind == 'map'
+        with: { python-version: '3.13' }
+      - name: 전장 렌더링 실행
+        if: inputs.kind == 'map'
+        run: |
+          pip install -q bpy==5.3.1 pillow numpy
+          mkdir -p out assets/map; python3 studio/field.py ${{ matrix.k }} 2>&1 | grep -E 'MAP|Error|error' || true
+          cp assets/map/*.webp out/
+      - uses: actions/upload-artifact@v4
+        with: { name: 'art-${{ matrix.k }}', path: out, retention-days: 3 }
+  collect:
+    needs: make
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/in, merge-multiple: true }
+      - run: |
+          git config user.name art-bot; git config user.email art-bot@users.noreply.github.com
+          git fetch -q origin art-out && git checkout -q art-out || { git checkout -q --orphan art-out; git rm -rfq .; }
+          mkdir -p '${{ inputs.jobs }}'; cp -r /tmp/in/* '${{ inputs.jobs }}'/; git add -A '${{ inputs.jobs }}'; git commit -qm 'art: ${{ inputs.jobs }}' && git push -q origin HEAD:art-out

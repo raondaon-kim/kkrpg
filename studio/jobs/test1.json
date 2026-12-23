@@ -1,0 +1,43 @@
+[
+ {
+  "id": "f_sunce",
+  "prompt": "Character portrait bust of a strikingly handsome bold young Chinese warlord aged 21, clean shaven, confident slight smile, wearing a vivid red cloth headscarf tied around his head with loose black hair behind, ornate dark lamellar armor with crimson cape. Three-quarter view, head and shoulders centered, face clearly visible, looking slightly to the right. dark smoky crimson background with faint embers. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark."
+ },
+ {
+  "id": "f_chengpu",
+  "prompt": "Character portrait bust of a dignified veteran Chinese general aged 55, long grey beard, weathered face, iron helmet with crimson plume, heavy lamellar armor with crimson cloth. Three-quarter view, head and shoulders centered, face clearly visible, looking slightly to the right. dark smoky crimson background with faint embers. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark."
+ },
+ {
+  "id": "u_pike_idle",
+  "group": "pk",
+  "prompt": "Full body game character sprite, a Chinese spearman foot soldier wearing iron helmet with crimson plume, crimson tunic and dark iron lamellar armor, holding a long spear with red tassel, seen from the side at a slightly elevated three-quarter angle, facing right, standing ready stance, entire body and weapon visible with margin, isolated on a perfectly flat solid pure green #00FF00 background, no shadow, no ground, crisp clean silhouette. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark"
+ },
+ {
+  "id": "u_pike_atk",
+  "group": "pk",
+  "ref": "u_pike_idle",
+  "prompt": "The same soldier now lunging forward to the right, thrusting the long spear horizontally in a powerful attack. Same outfit, same colors, same art style, full body, same flat solid pure green #00FF00 background."
+ },
+ {
+  "id": "u_pike_run",
+  "group": "pk",
+  "ref": "u_pike_idle",
+  "prompt": "The same soldier now running to the right at full speed, legs in mid stride, spear held forward. Same outfit, same colors, same art style, full body, same flat solid pure green #00FF00 background."
+ },
+ {
+  "id": "u_cav_idle",
+  "prompt": "Full body game character sprite, a Chinese cavalry soldier riding a brown war horse, wearing iron helmet with crimson plume and crimson cloth over lamellar armor, holding a lance, seen from the side at a slightly elevated three-quarter angle, facing right, horse standing, entire body and weapon visible with margin, isolated on a perfectly flat solid pure green #00FF00 background, no shadow, no ground, crisp clean silhouette. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark"
+ },
+ {
+  "id": "b_river",
+  "w": 1344,
+  "h": 576,
+  "prompt": "Wide panoramic side view of an empty battlefield stage: broad Yangtze river seen from just above the water surface filling the lower half, misty blue mountains and bamboo shores in the distance, golden morning light. No people, no boats. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark"
+ },
+ {
+  "id": "c_death",
+  "w": 1152,
+  "h": 768,
+  "prompt": "Cinematic scene: a Chinese general wearing a vivid red cloth headscarf on horseback on a narrow mountain path at dusk, ambushed, arrows raining down from the dark forest above, autumn leaves, dramatic low sun. Highly detailed semi-realistic digital painting for a premium historical strategy game set in ancient China, late Han dynasty, painterly brushwork, dramatic cinematic rim lighting, rich muted colors, authentic Han dynasty costume and lamellar armor, no text, no watermark"
+ }
+]

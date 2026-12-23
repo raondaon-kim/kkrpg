@@ -2,6 +2,7 @@ name: 게임 배포
 on:
   push:
     branches: [main]
+    paths-ignore: ['studio/**', '.github/workflows/art.yml', 'docs/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: read
