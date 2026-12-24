@@ -167,7 +167,7 @@
       const h = { u, h0: u.hp, k: 0 }; res.hits.push(h);
       if (s.pow) { h.k = Math.min(u.hp, Math.max(1, Math.round(spell(S, c, id, u) + S.rng() * 1.6 - 0.8))); u.hp -= h.k; }
       if (s.hp) { u.hp = Math.min(10, u.hp + s.hp); h.k = u.hp - h.h0; }
-      if (s.bufA) u.bufA = s.bufA; if (s.bufD) u.bufD = s.bufD; if (s.bufM) u.bufM = s.bufM; if (s.again) u.done = false;
+      if (s.bufA) u.bufA = s.bufA; if (s.bufD) u.bufD = s.bufD; if (s.bufM) u.bufM = s.bufM; if (s.again) { u.done = false; u.stay = 0; }
       if (s.deb && u.hp > 0) u.deb = { ...(u.deb || {}), ...s.deb, on: false };
       if (s.pow) fell(S, c, u, h.k, res);
     }

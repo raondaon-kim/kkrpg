@@ -61,6 +61,7 @@
     const e = S.win.exit; if (e) { const r = e[3] || 0, p = .5 + .5 * Math.sin(now * 3); for (let y = e[2] - r; y <= e[2] + r; y++) for (let x = e[1] - r; x <= e[1] + r; x++) if (Math.abs(x - e[1]) + Math.abs(y - e[2]) <= r && S.map[y] && D.TERRAIN[S.map[y][x]] && !D.TERRAIN[S.map[y][x]].wall) tile(x, y, `rgba(255,214,110,${.22 + p * .22})`, '#ffe9a8'); text(mg, '여기로', cx(e[1]), e[2] * V - cam.y - 6 - p * 3, 9, '#ffe9a8'); }
     if (R && sel) for (const n of R.values()) if (n.stop) tile(n.x, n.y, sel.side === 'E' ? 'rgba(214,52,34,.32)' : 'rgba(96,170,255,.30)', sel.side === 'E' ? 'rgba(255,170,140,.55)' : 'rgba(208,232,255,.72)');
     const cm = sel && C.cmdOf(S, sel); if (cm && cm.hp > 0) edge(cm);
+    $('aimx').hidden = !(touch && !busy && mode === 'aim' && D.SKILL[aimK].to !== 'self'); // 터치에는 오른쪽 클릭이 없으니 단추로 취소한다
     if (mode === 'aim' && sel) aimDraw();
     if (tgt) mark(tgt, '#ff6a3c'); else if (sel) mark(sel, '#ffe9a8'); if (hov && !busy) { rr(mg, hov[0] * T - cam.x + 1, hov[1] * V - cam.y + 1, T - 2, V - 2, 3); mg.strokeStyle = 'rgba(255,248,225,.9)'; mg.lineWidth = 1.2; mg.stroke(); }
     if ((mode === 'moved' || mode === 'atk') && sel) for (const v of C.targets(S, sel)) if (v !== tgt) mark(v, tick % 40 < 20 ? '#ff6a3c' : '#ffc09a');
@@ -312,34 +313,35 @@
   function clear() { sel = null; R = null; mode = 'idle'; tgt = null; back = null; aimK = null; aimAt = null; shut(); if (!busy) info(null); }
   const shut = () => { $('cast').hidden = true; $('menu').hidden = true; $('desc').hidden = true; tgt = null; };
   const mine = u => u && u.side === 'P' && !u.done;
-  function pick(u) { clear(); sel = u; sfx.pick(); R = C.reach(S, u); if (mine(u)) mode = 'pick'; info(u); }
+  function pick(u) { clear(); sel = u; sfx.pick(); if (mine(u) && u.stay === S.turn) { back = null; return orders(); } // 이번 턴에 이미 옮긴 장수는 자리를 지키고 명령만 고른다
+    R = C.reach(S, u); if (mine(u)) mode = 'pick'; info(u); }
   // 부대 바로 옆에 창을 붙인다. 자리가 없으면 반대편으로 넘긴다.
   function beside(el, u) {
     const z = zoom, N = $('view'), x = (u.x * T - cam.x) * z, y = (u.y * V - cam.y) * z, w = el.offsetWidth, h = el.offsetHeight, W = N.clientWidth, H = N.clientHeight, q = T * z;
-    let l = x + q + 12, t = y + q / 2 - h / 2; const tg = el.id === 'menu' && S ? C.targets(S, u) : [], left = tg.filter(v => v.x > u.x).length > tg.filter(v => v.x < u.x).length; if ((left && x - w - 12 >= 8) || l + w > W - 8) l = x - w - 12; // 적이 있는 쪽은 가리지 않는다 if (l < 8) { l = Math.max(8, Math.min(W - w - 8, x + q / 2 - w / 2)); t = y + q + 14 + h > H ? y - h - 14 : y + q + 14; }
+    let l = x + q + 12, t = y + q / 2 - h / 2; const tg = el.id === 'menu' && S ? C.targets(S, u) : [], left = tg.filter(v => v.x > u.x).length > tg.filter(v => v.x < u.x).length; if ((left && x - w - 12 >= 8) || l + w > W - 8) l = x - w - 12; /* 적이 있는 쪽은 가리지 않는다 */ if (l < 8) { l = el.id === 'cast' ? (W - w) / 2 : Math.max(8, Math.min(W - w - 8, x + q / 2 - w / 2)); t = y + q + 14 + h > H ? y - h - 14 : y + q + 14; }
     el.style.left = Math.round(l) + 'px'; el.style.top = Math.round(Math.max(8, Math.min(H - h - 8, t))) + 'px';
   }
   const tell = t => { const d = $('desc'); d.textContent = t || ''; d.hidden = !t; };
   function menu(items) {
-    const m = $('menu'); shut(); m.innerHTML = ''; for (const it of items) { const b = document.createElement('button'); b.innerHTML = `<span>${it.n}</span>${it.c != null ? `<i>${it.c}</i>` : ''}`; b.disabled = !!it.off; b.className = it.k || ''; b.onclick = () => { sfx.pick(); it.f(); }; if (it.d) { b.onpointerenter = b.onfocus = () => tell(it.d); } m.append(b); }
+    const m = $('menu'); shut(); m.innerHTML = ''; for (const it of items) { const b = document.createElement('button'); b.innerHTML = `<span>${it.n}</span>${it.c != null ? `<i${it.lack ? ' class="lack"' : ''}>${it.c}</i>` : ''}`; b.disabled = !!it.off; b.className = it.k || ''; b.onclick = () => { sfx.pick(); it.f(); }; if (it.d) { b.onpointerenter = b.onfocus = () => tell(it.d); } m.append(b); }
     m.hidden = false; beside(m, sel); const f = m.querySelector('button.on:not(:disabled)') || m.querySelector('button:not(:disabled)'); if (f && !touch) f.focus({ preventScroll: true });
   }
   function orders() { // 이동을 마친 뒤의 기본 메뉴
     mode = 'moved'; aimK = null; aimAt = null; R = null; const u = sel, tg = C.targets(S, u), l = [{ n: '공격', off: !tg.length, k: tg.length ? 'on' : '', f: () => { if (tg.length === 1) return forecast(tg[0]); mode = 'atk'; shut(); tell('공격할 적을 고르세요'); } }];
-    if (u.isCmd) { const k = C.skillsOf(u); l.push({ n: '책략', c: u.mp, off: !k.length, f: skills }); const tr = C.troopsOf(S, u).filter(t => !t.done); l.push({ n: '부대 명령', off: !tr.length, f: () => menu([{ n: '돌격', d: '남은 부대가 알아서 가까운 적을 공격합니다', f: () => troops('near') }, { n: '집결', d: '남은 부대가 지휘관 곁으로 모입니다', f: () => troops('rally') }, { n: '돌아가기', k: 'dk', f: orders }]) }); }
+    if (u.isCmd) { const k = C.skillsOf(u); const can = k.some(s => u.mp >= D.SKILL[s].c); l.push({ n: '책략', c: k.length && !can ? `${u.mp} 부족` : u.mp, lack: k.length && !can, off: !can, f: skills }); const tr = C.troopsOf(S, u).filter(t => !t.done); l.push({ n: '부대 명령', off: !tr.length, f: () => menu([{ n: '돌격', d: '남은 부대가 알아서 가까운 적을 공격합니다', f: () => troops('near') }, { n: '집결', d: '남은 부대가 지휘관 곁으로 모입니다', f: () => troops('rally') }, { n: '돌아가기', k: 'dk', f: orders }]) }); }
     l.push({ n: '대기', k: tg.length ? '' : 'on', f: () => run(async () => { sel.done = true; clear(); }) }); l.push({ n: '취소', k: 'dk', f: cancel }); info(u); menu(l);
   }
-  function skills() { const u = sel; menu([...C.skillsOf(u).map(k => { const s = D.SKILL[k]; return { n: s.n, c: s.c, d: s.d, off: u.mp < s.c, f: () => aiming(k) }; }), { n: '돌아가기', k: 'dk', f: orders }]); tell(`책략치 ${u.mp}/${C.maxMp(u)} — 매 턴 2씩 차오릅니다`); mode = 'skill'; }
+  function skills() { const u = sel; menu([...C.skillsOf(u).map(k => { const s = D.SKILL[k]; const lack = u.mp < s.c; return { n: s.n, c: lack ? `${s.c} 필요` : s.c, lack, d: s.d, off: lack, f: () => aiming(k) }; }), { n: '돌아가기', k: 'dk', f: orders }]); tell(`책략치 ${u.mp}/${C.maxMp(u)} — 매 턴 2씩 차오릅니다`); mode = 'skill'; }
   function aiming(k) {
     const s = D.SKILL[k]; aimK = k; aimAt = null; mode = 'aim'; shut();
     if (s.to === 'self') { const n = C.affected(S, sel, k, sel.x, sel.y).length; menu([{ n: '울린다', k: 'on', off: !n, f: () => fireSkill(sel.x, sel.y) }, { n: '돌아가기', k: 'dk', f: skills }]); mode = 'aim'; aimK = k; return tell(n ? s.d : '범위 안에 대상이 없습니다'); }
     tell(`${s.d}. ${touch ? '대상을 누르고, 한 번 더 누르면 사용합니다' : '대상을 고르세요'}`);
   }
-  const fireSkill = (x, y) => run(async () => { const c = sel, k = aimK; clear(); await doCast(c, k, x, y); });
-  async function troops(md) { const c = sel; busy = true; hud(); shut(); mode = 'idle'; await autoRun('P', t => t.cmd === c.id, md); back = null; busy = false; hud(); if (S.over) return finish(); if (c.hp <= 0 || c.done) return clear(); sel = c; orders(); }
+  const fireSkill = (x, y) => run(async () => { const c = sel, k = aimK; clear(); if (c.mp < D.SKILL[k].c) return sfx.no(); await doCast(c, k, x, y); });
+  async function troops(md) { const c = sel; if (back && (back[0] !== c.x || back[1] !== c.y)) c.stay = S.turn; busy = true; hud(); shut(); mode = 'idle'; await autoRun('P', t => t.cmd === c.id, md); back = null; busy = false; hud(); if (S.over) return finish(); if (c.hp <= 0 || c.done) return clear(); sel = c; orders(); }
   function cancel() {
     if (busy) return; if (mode === 'aim') return skills(); if (mode === 'skill' || mode === 'atk' || !$('cast').hidden) return orders();
-    if (mode === 'moved') { if (back) [sel.x, sel.y] = back; return pick(sel); } clear();
+    if (mode === 'moved') { if (sel.stay === S.turn) return clear(); if (back) [sel.x, sel.y] = back; return pick(sel); } clear();
   }
   async function run(f) { if (busy) return; busy = true; shut(); hud(); await f(); if (!S.over) await settle(); busy = false; if (S.over) return finish(); hud(); if (!sel) info(null); if (!C.live(S).some(mine)) endTurn(); }
   async function moveTo(x, y) { busy = true; back = [sel.x, sel.y]; await walk(sel, C.pathTo(R, x, y)); busy = false; orders(); }
@@ -367,7 +369,9 @@
   mc.addEventListener('pointermove', e => { const [x, y] = at(e); if (S && e.pointerType === 'mouse') { const a = Math.floor((x + cam.x) / T), b = Math.floor((y + cam.y) / V); hov = a >= 0 && b >= 0 && a < S.w && b < S.h ? [a, b] : null; tip(); } if (dr && S && (dr.mv || Math.hypot(x - dr.x, y - dr.y) > 7)) { dr.mv = true; aim(dr.cx - (x - dr.x) + VW / 2, dr.cy - (y - dr.y) + VH / 2, true); } });
   mc.addEventListener('pointerup', e => { if (dr && !dr.mv && S) { const [x, y] = at(e); tap(Math.floor((x + cam.x) / T), Math.floor((y + cam.y) / V)); } dr = null; }); mc.addEventListener('pointercancel', () => dr = null); mc.addEventListener('pointerleave', () => { hov = null; tip(); });
   function tip() { const el = $('tip'), u = !busy && hov && $('cast').hidden && mode !== 'aim' && C.at(S, ...hov); el.hidden = !u || u === sel; if (el.hidden) return; const c = C.cmdOf(S, u); el.innerHTML = `${uname(u)} <b>${u.hp}/10</b><br>${u.isCmd ? D.CLASS[u.cls].n + ' 레벨 ' + u.lvl : cname(u) + ' 부대'}`; beside(el, u); }
-  function next() { if (busy) return; const l = C.live(S).filter(mine); if (!l.length) return; const u = l[(l.indexOf(sel) + 1) % l.length]; pick(u); look(u); }
+  function next() { if (busy) return; if (sel && back && !sel.done && ['moved', 'atk', 'skill', 'aim'].includes(mode)) [sel.x, sel.y] = back; // 마치지 않은 이동은 되돌린다
+    const l = C.live(S).filter(mine); if (!l.length) return; const u = l[(l.indexOf(sel) + 1) % l.length]; pick(u); look(u); }
+  $('aimx').onclick = () => { sfx.pick(); cancel(); };
   $('bEnd').onclick = endTurn; $('bNext').onclick = next; const lab = () => { $('bAnim').textContent = '연출 ' + ['끔', '보통', '빠름'][anim]; $('bSnd').textContent = '소리 ' + (snd ? '켬' : '끔'); }; lab(); $('bAnim').onclick = () => { anim = (anim + 1) % 3; keepOpt(); lab(); }; $('bSnd').onclick = () => { snd = !snd; keepOpt(); lab(); };
   $('bGoal').onclick = () => { if (!busy) goal(); }; const goal = () => say([['none', `승리: ${S.goal}. 패배: ${S.stage.lose}. 참고: ${S.side2}.`]]);
   addEventListener('keydown', e => { if (!S || !$('scr').hidden || !$('say').hidden || !$('fight').hidden) return; const mn = $('menu'); if (!mn.hidden && ['ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const l = [...mn.querySelectorAll('button:not(:disabled)')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); return; } if (e.key === 'Escape') cancel(); if (e.key === 'n' || e.key === 'N') next(); if (e.key === 'e' || e.key === 'E') endTurn(); const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m && e.target === document.body) aim(cam.tx + VW / 2 + m[0] * 64, cam.ty + VH / 2 + m[1] * 64); });
