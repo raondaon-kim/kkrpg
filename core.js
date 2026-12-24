@@ -281,13 +281,19 @@
     const awk = mode === 'near' || mode === 'camp' || awake(S, c);
     if (!awk) return { to: [u.x, u.y] };
     if (u.side === 'E' && S.loseIf.flag) { const n = spots.find(n => S.map[n.y][n.x] === 'C'); if (n) { const t = targets(S, u, n.x, n.y)[0]; return { to: [n.x, n.y], target: t && t.id }; } }
+    const keen = S.stage.keen && u.side === 'E'; // 후반의 적은 약한 부대를 함께 노리고, 다치면 물러난다
     let best = null, bs = u.isCmd ? 8 : -2;
     for (const n of spots) for (const t of targets(S, u, n.x, n.y)) {
       const f = forecast(S, u, t, n.x, n.y);
       let s = f.dealt * 10 - f.taken * (u.isCmd ? 15 : 7) + (f.dealt >= t.hp - 0.5 ? 24 : 0) + (t.isCmd ? f.dealt * 6 + 6 : 0) + ter(S, n.x, n.y).def * 0.25;
+      if (keen) s += (10 - t.hp) * 2 + (t.isCmd && S.loseIf.dead.includes(t.id) ? f.dealt * 5 : 0) + (f.dealt >= t.hp - 0.5 ? 8 : 0);
       if (!u.isCmd && c.hp > 0) s += dist(n, c) <= radius(c) ? 5 : -5 * (dist(n, c) - radius(c)) * 0.4;
       if (u.isCmd && u.hp - f.taken < (u.side === 'P' ? 7 : 4)) s -= 50;
       if (s > bs) { bs = s; best = { to: [n.x, n.y], target: t.id }; }
+    }
+    if (keen && u.hp <= 4 && !(best && forecast(S, u, byId(S, best.target), ...best.to).dealt >= byId(S, best.target).hp - 0.5)) { // 병사는 장수 곁으로, 장수는 적에게서 멀리
+      let b = null, m = -1e9; for (const n of spots) { const e = nearest(S, { ...u, x: n.x, y: n.y }), k = (e ? Math.min(6, dist(n, e)) : 6) + (!u.isCmd && c.hp > 0 && dist(n, c) === 1 ? 8 : 0); if (k > m) { m = k; b = n; } }
+      if (u.isCmd || c.hp > 0) return { to: [b.x, b.y] };
     }
     if (best) return best;
     // 이동 목표
@@ -335,5 +341,5 @@
     return { u, ...decide(S, u, mode) };
   }
 
-  root.CORE = { deploy, afloat, key, dist, foes, info, typeOf, live, at, byId, cmdOf, troopsOf, ter, radius, newBattle, stats, forecast, fight, reach, pathTo, targets, skillsOf, maxMp, need, reachOf, affected, spell, cast, pickSkill, startPhase, events, judge, decide, nextAI };
+  root.CORE = { deploy, afloat, key, dist, foes, info, typeOf, live, at, byId, cmdOf, troopsOf, ter, radius, newBattle, stats, forecast, fight, reach, pathTo, targets, skillsOf, maxMp, need, reachOf, affected, spell, cast, pickSkill, startPhase, events, judge, decide, nextAI, field, camp, awake, nearest };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
