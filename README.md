@@ -37,8 +37,9 @@
 | `act2.js` ~ `act6.js` | 5~28화 전투와 대사, 결말. `act6.js` 끝의 `TUNE`에서 난이도와 군자금을 조절 |
 | `land.js` | 지도를 붓질하듯 만드는 도구 (`hill`, `wood`, `river`, `road`, `city` …) |
 | `core.js` | 전투 규칙과 AI. 화면을 모르는 순수 로직 |
+| `bgm.js` | 장면마다 정해진 배경 음악과 곡 이어 붙이기 |
 | `art.js` `ui.js` | 그림 불러오기 / 화면, 입력, 연출, 소리 |
-| `assets/` | 초상화, 병사, 전장, 배경, 이야기 그림, 효과, 글꼴 |
+| `assets/` | 초상화, 병사, 전장, 배경, 이야기 그림, 효과, 음악, 글꼴 |
 | `tools/sim.js` | 자동 대전으로 난이도 점검: `node tools/sim.js 40 12 13` |
 | `tools/play.py` | 브라우저에서 처음부터 끝까지 자동 플레이하며 오류 찾기 |
 | `tools/docs.js` `tools/fonts.sh` | 문서 만들기 / 대사를 고친 뒤 글꼴 줄이기 |
@@ -62,7 +63,8 @@
 
 `main`에 올리면 GitHub Actions가 문법과 자동 대전을 점검한 뒤 GitHub Pages로 배포합니다.
 
-## 그림과 글꼴
+## 음악, 그림, 글꼴
 
+- 음악: Tabuk, Ishikari Lore, Mountain Emperor, Five Armies, For the Fallen, Senbazuru. Kevin MacLeod (incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 음량과 끝부분을 다듬었습니다. 다른 곳에 옮겨 쓸 때도 이 출처 표시가 필요합니다.
 - 초상화, 병사, 배경, 소품, 이야기 그림은 **이미지 생성 AI(OpenAI Codex)로 만들었습니다.** 전장은 그 소품을 지도에 맞춰 프로그램으로 합성했습니다.
 - 글꼴: 고운바탕, 송명 (SIL OFL 1.1). 라이선스는 `assets/font/`에 있습니다.

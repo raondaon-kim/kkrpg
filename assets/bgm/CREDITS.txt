@@ -1,0 +1,6 @@
+"Tabuk", "Ishikari Lore", "Mountain Emperor", "Five Armies", "For the Fallen", "Senbazuru"
+Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Changes: loudness adjusted, trailing fade trimmed, re-encoded to 112 kbps MP3.

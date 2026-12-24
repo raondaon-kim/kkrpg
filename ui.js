@@ -15,10 +15,13 @@
   const save = () => { store(KEY, G); }, load = () => fetch_(KEY);
 
   // ── 소리 ─────────────────────────────
-  let ac = null, snd = true;
-  addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { } }, true);
-  function tone(f, t, type = 'square', v = .06, to = f, d = 0) { if (!ac || !snd) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + d; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(ac.destination); o.start(n); o.stop(n + t); }
-  function noise(t, v = .08, hp = 1200, d = 0) { if (!ac || !snd) return; const b = ac.createBuffer(1, ac.sampleRate * t, ac.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / c.length) ** 2; const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; g.gain.value = v; s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start(ac.currentTime + d); }
+  let ac = null, sv = .8, sg_ = null; // sv 효과음 크기
+  const out = () => { if (!sg_) { sg_ = ac.createGain(); sg_.connect(ac.destination); } sg_.gain.value = sv * 1.25; return sg_; };
+  for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); if (n !== 'pointerdown') BGM.unlock(ac); } catch (e) { } }, true); // 아이폰은 손을 뗄 때부터 소리를 허락한다
+  const SAD = ['e_death', 'e_guanyu', 'e_baidi', 'e_zhouyu']; let scene = '', veil = ''; // 장면의 곡, 그림이 잠시 덮어쓰는 곡
+  const tune = k => { scene = k; BGM.play(veil || k); };
+  function tone(f, t, type = 'square', v = .06, to = f, d = 0) { if (!ac || !sv) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + d; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(out()); o.start(n); o.stop(n + t); }
+  function noise(t, v = .08, hp = 1200, d = 0) { if (!ac || !sv) return; const b = ac.createBuffer(1, ac.sampleRate * t, ac.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / c.length) ** 2; const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; g.gain.value = v; s.buffer = b; s.connect(f).connect(g).connect(out()); s.start(ac.currentTime + d); }
   const sfx = {
     drum(n = 2, v = .22) { for (let i = 0; i < n; i++) { tone(150, .42, 'sine', v, 46, i * .2); tone(95, .3, 'triangle', v * .5, 38, i * .2); noise(.06, .05, 700, i * .2); } },
     pick() { tone(520, .07, 'triangle', .04, 640); }, step() { noise(.04, .03, 900); }, hit() { noise(.1, .1, 1800); tone(1900, .09, 'triangle', .025, 900); tone(200, .08, 'square', .03, 80); },
@@ -28,7 +31,7 @@
   // ── 전투 상태 ─────────────────────────────
   let S = null, fx = [], cam = { x: 0, y: 0, tx: 0, ty: 0 }, zoom = 1.5, VW = 480, VH = 320, tick = 0, now = 0, glints = [];
   let sel = null, R = null, mode = 'idle', back = null, tgt = null, busy = true, hov = null, anim = 1, aimK = null, aimAt = null, shake = 0, touch = false; // anim 0 끔 1 보통 2 빠름
-  { const o = fetch_(OPT); if (o) { anim = o.anim ?? 1; snd = o.snd ?? true; } } const keepOpt = () => store(OPT, { anim, snd });
+  { const o = fetch_(OPT); if (o) { anim = o.anim ?? 1; sv = o.sv ?? (o.snd === false ? 0 : .8); BGM.vol = o.mv ?? .6; } } const keepOpt = () => store(OPT, { anim, sv, mv: BGM.vol });
   const mc = $('map'), mg = mc.getContext('2d'), LAB = '"Gowun Batang","Nanum Myeongjo",serif';
   const uname = u => u.isCmd ? u.name || D.WHO[u.who].n : D.TROOP[u.cls].n;
   const cname = u => { const c = C.cmdOf(S, u); return c.name || D.WHO[c.who].n; };
@@ -141,7 +144,7 @@
     for (const l of lines) { if (Array.isArray(l)) { cur.push(l); continue; } await flush(); if (l.duel) { if (!skip) await duel(l.duel); } if ('art' in l) await pic(l.art); if (l.ask) { skip = false; await choose(l); } }
     await flush(); await pic('');
   }
-  async function pic(n) { const el = $('pic'); if (!n) { if (!el.hidden) { el.classList.remove('on'); await wait(calm ? 0 : 350); el.hidden = true; } return; } await A.need(['art/' + n]); el.style.backgroundImage = `url(assets/art/${n}.webp)`; el.hidden = false; void el.offsetWidth; el.classList.add('on'); await wait(calm ? 0 : 900); }
+  async function pic(n) { const el = $('pic'); if (scene !== 'end') { veil = SAD.includes(n) ? 'sad' : ''; BGM.play(veil || scene); } if (!n) { if (!el.hidden) { el.classList.remove('on'); await wait(calm ? 0 : 350); el.hidden = true; } return; } await A.need(['art/' + n]); el.style.backgroundImage = `url(assets/art/${n}.webp)`; el.hidden = false; void el.offsetWidth; el.classList.add('on'); await wait(calm ? 0 : 900); }
   function talkBox(lines) {
     return new Promise(done => {
       const el = $('say'); let i = 0, full = null, timer = 0; el.hidden = false;
@@ -277,7 +280,7 @@
       if (d.leave) { for (const u of d.units) poof(u); look(d.units[0] || S.units[0]); await wait(500); }
       if (d.fall) { const f = { x: d.at[0], y: d.at[1] }; look(f); poof(f); sfx.fall(); await wait(900); hud(); }
       if (d.gold) { sfx.up(); await note(`군자금 +${d.gold}`, '', 900); }
-      if (d.goal) { hud(); sfx.drum(3); await note('목표가 바뀌었습니다', d.goal.goal, 2000); }
+      if (d.goal) { if (['chibi', 'yiling'].includes(S.stage.id)) { S.big = true; tune('enemy'); } hud(); sfx.drum(3); await note('목표가 바뀌었습니다', d.goal.goal, 2000); }
       if (d.say) await say(d.say);
     }
   }
@@ -292,7 +295,7 @@
     }
   }
   async function phase(side) {
-    const healed = C.startPhase(S, side); sel = null; R = null; mode = 'idle'; busy = true; info(null); hud();
+    const healed = C.startPhase(S, side); sel = null; R = null; mode = 'idle'; busy = true; info(null); hud(); tune(side === 'E' || S.big ? 'enemy' : 'ally');
     if (side !== 'A') { sfx.drum(side === 'P' ? 3 : 2, side === 'P' ? .22 : .16); await note(side === 'P' ? `${S.turn}턴` : '적의 차례', side === 'P' ? '아군이 움직입니다' : '적군이 움직입니다', side === 'P' ? 850 : 700); }
     healed.forEach(u => pop(u.x, u.y, 3, '#9be8b8')); await fire('phase');
     if (side === 'P') { busy = false; hud(); info(null); const f = C.live(S).find(u => u.side === 'P' && u.isCmd); if (f) look(f); return; }
@@ -304,8 +307,8 @@
     S.turn++; await phase('P'); if (C.judge(S)) finish();
   }
   async function finish() {
-    busy = true; hud(); const win = S.over === 'win'; if (!win) { sfx.fall(); await note('패배', S.stage.lose, 1600, 'bad'); return lose(); }
-    sfx.up(); sfx.drum(4); await note('승리', S.goal, 1800, 'good'); const o = S.stage.outro, pc = (D.PIC[S.stage.id] || [])[1], head = pc ? [{ art: pc }] : [];
+    busy = true; hud(); const win = S.over === 'win'; if (!win) { tune('sad'); sfx.fall(); await note('패배', S.stage.lose, 1600, 'bad'); return lose(); }
+    tune('story'); sfx.up(); sfx.drum(4); await note('승리', S.goal, 1800, 'good'); const o = S.stage.outro, pc = (D.PIC[S.stage.id] || [])[1], head = pc ? [{ art: pc }] : [];
     if (Array.isArray(o)) await say([...head, ...o]); else { if (o.first) await say([...head, ...o.first]); await say([...(o.first ? [] : head), ...(S.flags[o.flag] ? o.yes : o.no), ...o.end]); } won();
   }
 
@@ -372,7 +375,7 @@
   function next() { if (busy) return; if (sel && back && !sel.done && ['moved', 'atk', 'skill', 'aim'].includes(mode)) [sel.x, sel.y] = back; // 마치지 않은 이동은 되돌린다
     const l = C.live(S).filter(mine); if (!l.length) return; const u = l[(l.indexOf(sel) + 1) % l.length]; pick(u); look(u); }
   $('aimx').onclick = () => { sfx.pick(); cancel(); };
-  $('bEnd').onclick = endTurn; $('bNext').onclick = next; const lab = () => { $('bAnim').textContent = '연출 ' + ['끔', '보통', '빠름'][anim]; $('bSnd').textContent = '소리 ' + (snd ? '켬' : '끔'); }; lab(); $('bAnim').onclick = () => { anim = (anim + 1) % 3; keepOpt(); lab(); }; $('bSnd').onclick = () => { snd = !snd; keepOpt(); lab(); };
+  $('bEnd').onclick = endTurn; $('bNext').onclick = next; const lab = () => { $('bAnim').textContent = '연출 ' + ['끔', '보통', '빠름'][anim]; }; lab(); $('bAnim').onclick = () => { anim = (anim + 1) % 3; keepOpt(); lab(); }; $('bSnd').onclick = $('mb').onclick = audio;
   $('bGoal').onclick = () => { if (!busy) goal(); }; const goal = () => say([['none', `승리: ${S.goal}. 패배: ${S.stage.lose}. 참고: ${S.side2}.`]]);
   addEventListener('keydown', e => { if (!S || !$('scr').hidden || !$('say').hidden || !$('fight').hidden) return; const mn = $('menu'); if (!mn.hidden && ['ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const l = [...mn.querySelectorAll('button:not(:disabled)')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); return; } if (e.key === 'Escape') cancel(); if (e.key === 'n' || e.key === 'N') next(); if (e.key === 'e' || e.key === 'E') endTurn(); const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m && e.target === document.body) aim(cam.tx + VW / 2 + m[0] * 64, cam.ty + VH / 2 + m[1] * 64); });
   addEventListener('resize', resize);
@@ -386,15 +389,25 @@
   const ownOf = st => st.own ? OW(st.own) : D.OWN[st.id] || {};
   const STG = () => D.STAGES[G.i];
 
+  // 소리 크기 창
+  function audio() {
+    const el = $('aud'), row = (id, n, v) => `<label for="${id}">${n}</label><input type="range" id="${id}" min="0" max="100" step="5" value="${Math.round(v * 100)}"><output>${Math.round(v * 100)}</output>`; if (!el.hidden) { el.hidden = true; return; }
+    el.innerHTML = `<h3>소리</h3><div class="rows">${row('vM', '음악', BGM.vol)}${row('vS', '효과음', sv)}</div><button id="aX">닫기</button>`; el.hidden = false; const f = (id, g) => $(id).oninput = e => { e.target.nextElementSibling.textContent = e.target.value; g(e.target.value / 100); keepOpt(); };
+    f('vM', v => BGM.vol = v); f('vS', v => sv = v); $('vS').onchange = () => sfx.hit(); $('aX').onclick = () => el.hidden = true; $('vM').focus();
+  }
+  function creditScr() {
+    page(`<div class="pg nr"><header class="top"><h1>만든 재료</h1></header><div class="card tx"><h3>음악</h3><p>모든 곡: Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>)<br>Licensed under Creative Commons: By Attribution 4.0 License<br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a></p><dl class="gd">${Object.values(BGM.LIST).map(t => `<dt>${t.n}</dt><dd>${t.use}</dd>`).join('')}</dl><p>게임에 맞게 음량을 고르고 끝부분의 여운을 잘랐습니다.</p></div><div class="card tx"><h3>그림</h3><p>초상화, 병사, 배경, 이야기 그림은 이미지 생성 AI(OpenAI Codex)로 만들었습니다.</p></div><div class="card tx"><h3>글꼴</h3><p>고운바탕, 송명. SIL Open Font License 1.1</p></div></div><footer><span></span><button class="go" id="hm">처음 화면</button></footer>`); $('hm').onclick = titleScr;
+  }
+
   function titleScr() {
-    S = null; const o = load(), s = page(`<div id="tt"><div class="tb"><h1>붉은 두건</h1><p>손가 삼대, 강동에서 천하까지</p><div class="bt">${o ? `<button class="go" id="ct">이어하기<small>${o.step === 'end' ? '결말' : (D.STAGES[o.i] || {}).no + '화 ' + (D.STAGES[o.i] || {}).title}</small></button>` : ''}<button class="${o ? '' : 'go'}" id="nw">처음부터</button><button id="st">전체 이야기</button><button id="wh">인물</button></div></div></div>`);
+    S = null; tune('title'); const o = load(), s = page(`<div id="tt"><div class="tb"><h1>붉은 두건</h1><p>손가 삼대, 강동에서 천하까지</p><div class="bt">${o ? `<button class="go" id="ct">이어하기<small>${o.step === 'end' ? '결말' : (D.STAGES[o.i] || {}).no + '화 ' + (D.STAGES[o.i] || {}).title}</small></button>` : ''}<button class="${o ? '' : 'go'}" id="nw">처음부터</button><button id="st">전체 이야기</button><button id="wh">인물</button><div class="pair"><button id="au">소리</button><button id="cr">만든 재료</button></div></div></div></div>`); $('au').onclick = audio; $('cr').onclick = creditScr;
     let sure = false; $('nw').onclick = e => { if (o && !sure) { sure = true; e.target.textContent = '저장을 지우고 시작'; return; } G = fresh(); go(); }; if (o) $('ct').onclick = () => { G = o; go(); }; $('st').onclick = storyScr; $('wh').onclick = whoScr;
   }
   const go = () => { save(); A.no = G.i < D.STAGES.length ? STG().no : 28; ({ brief, hire: () => hire(G.i), adv: advance, map: placeScr, end: endScr }[G.step] || titleScr)(); };
 
   // 전투 전 설명: 언제, 어디서, 왜 싸우는가
   function brief() {
-    const st = STG(), p = (D.PIC[st.id] || [])[0], first = !D.STAGES[G.i - 1] || D.STAGES[G.i - 1].act !== st.act; D.muster(G.party, st); A.img('map/' + st.id);
+    tune('story'); const st = STG(), p = (D.PIC[st.id] || [])[0], first = !D.STAGES[G.i - 1] || D.STAGES[G.i - 1].act !== st.act; D.muster(G.party, st); A.img('map/' + st.id);
     page(`<div class="pg"><header class="top"><p class="act">${st.act}</p><h1>${st.no}화<span>${st.title}</span></h1><p class="when">${st.year} · ${st.place}</p></header>
     <div class="two"><div class="card tx">${st.brief.map(q => `<p>${q}</p>`).join('')}</div><div><div class="wm">${towns()}${pin(st.at, st.place)}</div><dl class="gd"><dt>승리</dt><dd>${st.goal}</dd><dt>패배</dt><dd>${st.lose}</dd><dt>주의</dt><dd>${st.side}</dd></dl></div></div>
     <h2 class="sec">상대 장수</h2><div class="ppl">${[...new Map(st.units.filter(u => u.side === 'E').map(u => [u.who || u.id, u]))].map(([w, u]) => `<div class="who">${face(w)}<div><h3 class="n-${D.WHO[w].nat}">${u.name || D.WHO[w].n}</h3><p>${D.WHO[w].role || D.CLASS[u.cls].n + '. 레벨 ' + u.lvl}</p></div></div>`).join('')}</div></div><footer><button id="hm">처음 화면</button><button class="go" id="nx">부대 편성</button></footer>`, p || (first ? D.ACTPIC[st.act] : '') || '');
@@ -404,7 +417,7 @@
   const price = k => Math.round(D.TROOP[k].cost * (G.flags.discount ? .7 : 1) / 10) * 10;
   function lineup(st) { const ids = Object.keys(st.start), late = []; for (const e of st.events) for (const d of e.do) if (d.spawn && d.spawn.side === 'P' && !ids.includes(d.spawn.id) && !late.includes(d.spawn.id)) late.push(d.spawn.id); const f = id => G.party.find(m => m.id === id); return { P: [...ids, ...late].map(f).filter(m => m && !(st.bare || []).includes(m.id)), late: late.map(f) }; }
   function hire(i) {
-    const st = D.STAGES[i]; D.muster(G.party, st); const { P, late } = lineup(st), max = m => Math.min(D.CLASS[m.cls].slots, st.cap || 9);
+    tune('story'); const st = D.STAGES[i]; D.muster(G.party, st); const { P, late } = lineup(st), max = m => Math.min(D.CLASS[m.cls].slots, st.cap || 9);
     for (const m of P) m.troops = m.troops.filter(k => D.CLASS[m.cls].hire.includes(k)).slice(0, max(m));
     const total = () => P.reduce((s, m) => s + m.troops.reduce((a, k) => a + price(k), 0), 0); while (total() > G.gold) { const m = P.reduce((a, b) => a.troops.length > b.troops.length ? a : b); m.troops.pop(); }
     const auto = () => { for (const m of P) m.troops = []; let ok = true; for (let q = 0; ok; q++) { ok = false; for (const m of P) { const c = D.CLASS[m.cls]; if (m.troops.length >= max(m)) continue; const l = [...c.hire], k = l[(q + (st.boats && c.hire.includes('navy') ? c.hire.indexOf('navy') * (q % 2) : 0)) % l.length], pick = total() + price(k) <= G.gold ? k : l.filter(x => total() + price(x) <= G.gold).sort((a, b) => price(b) - price(a))[0]; if (pick) { m.troops.push(pick); ok = true; } } } };
@@ -418,14 +431,14 @@
   }
   async function start(i, cost) {
     const st = D.STAGES[i]; A.no = st.no; page(`<div class="ld"><h1>${st.no}화<span>${st.title}</span></h1><p>${st.year} · ${st.place}</p></div>`, (D.PIC[st.id] || [])[0] || '');
-    const Z = C.newBattle(st, G.party, G.flags); Z.cost = cost; Z.cap = {}; const def = st.loseIf.flag === 'lost' ? 'wu' : (Z.units.find(u => u.side === 'E') || {}).nat; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'C') Z.cap[C.key(x, y)] = def; }));
+    BGM.forget(); const Z = C.newBattle(st, G.party, G.flags); Z.big = ['luoyang', 'chengdu'].includes(st.id); Z.cost = cost; Z.cap = {}; const def = st.loseIf.flag === 'lost' ? 'wu' : (Z.units.find(u => u.side === 'E') || {}).nat; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'C') Z.cap[C.key(x, y)] = def; }));
     await Promise.all([A.need(['map/' + st.id, 'unit/boat0_wu', 'fx/fire', 'fx/hit', 'fx/dust', 'fx/wave', ...Z.units.flatMap(u => [A.sprite(u.cls, u.nat, u.isCmd ? u.who : null), 'unit/boat0_' + u.nat, 'unit/boat1_' + u.nat, A.faceSrc(u.who)])]), wait(calm ? 0 : 900)]); for (const k of 'b_field b_forest b_hill b_river b_city b_farm b_snow'.split(' ')) A.img('bg/' + k);
     { const e = Z.units.filter(u => u.side === 'E'), m = e.reduce((s, u) => s + u.x, 0) / e.length, p = Z.units.filter(u => u.side !== 'E'), q = p.reduce((s, u) => s + u.x, 0) / p.length; for (const u of Z.units) u.left = u.side === 'E' ? q < u.x : m < u.x; }
     S = Z; glints = []; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'w' && (x * 7 + y * 5) % 3 === 0) glints.push([x * T + (x * 37 + y * 11) % T, y * V + (x * 13 + y * 29) % V, (x * 17 + y * 31) % 100 / 10]); }));
     fx = []; $('scr').hidden = true; sel = null; R = null; mode = 'idle'; tgt = null; busy = true; shut(); resize(); const l = C.live(S).find(u => u.side === 'P' && u.isCmd); aim(l.x * T + 60, l.y * V, true); hud(); info(null);
     await wait(500); await say(st.intro); await phase('P'); if (st.tips) await say(st.tips); if (S && C.judge(S)) finish();
   }
-  function lose() { const st = S.stage; S = null; page(`<div class="pg nr"><header class="top"><h1>북소리가 멎었다</h1><p class="when">패배 조건: ${st.lose}.</p></header><div class="card tx"><p>장수를 부대보다 앞세우지 마세요. 북소리 안의 병사는 훨씬 강하고, 다친 병사는 장수 곁에서 회복합니다.</p><p>돌격북과 질풍은 부대가 공격하기 전에 울려야 합니다. 숲에 숨은 적과 배 위의 적에게는 불이 잘 듣습니다.</p></div></div><footer><button id="hm">처음 화면</button><button class="go" id="re">다시 편성하기</button></footer>`, 'e_lose'); $('hm').onclick = titleScr; $('re').onclick = () => { G.step = 'hire'; go(); }; }
+  function lose() { tune('sad'); const st = S.stage; S = null; page(`<div class="pg nr"><header class="top"><h1>북소리가 멎었다</h1><p class="when">패배 조건: ${st.lose}.</p></header><div class="card tx"><p>장수를 부대보다 앞세우지 마세요. 북소리 안의 병사는 훨씬 강하고, 다친 병사는 장수 곁에서 회복합니다.</p><p>돌격북과 질풍은 부대가 공격하기 전에 울려야 합니다. 숲에 숨은 적과 배 위의 적에게는 불이 잘 듣습니다.</p></div></div><footer><button id="hm">처음 화면</button><button class="go" id="re">다시 편성하기</button></footer>`, 'e_lose'); $('hm').onclick = titleScr; $('re').onclick = () => { G.step = 'hire'; go(); }; }
   function won() {
     const st = S.stage, gain = st.reward + S.kills * 3 + S.gold, ups = [], fought = S.units.filter(u => u.isCmd && u.side === 'P'), top = Math.max(...fought.map(u => u.lvl));
     for (const m of G.party) { const u = C.byId(S, m.id); if (u && u.side === 'P') { ups.push([m.id, m.lvl, u.lvl]); m.lvl = u.lvl; m.xp = u.xp; } else m.lvl = Math.max(m.lvl, Math.min(top - 1, m.lvl + 1)); } // 쉬는 장수도 조금씩 성장한다
@@ -437,24 +450,25 @@
   const promo = (m, no) => { const p = D.PROMO[m.cls]; return p && p[0] <= no && D.around(m.id, no + 1) ? p[1] : null; };
   const nextStep = () => D.STOPS[STG().no] && !G.flags['stop' + STG().no] ? 'map' : 'brief';
   function advance() {
-    const no = STG().no - 1, m = G.party.find(p => promo(p, no)); if (!m) { G.step = nextStep(); return go(); } const o = D.CLASS[m.cls], L = promo(m, no);
+    tune('story'); const no = STG().no - 1, m = G.party.find(p => promo(p, no)); if (!m) { G.step = nextStep(); return go(); } const o = D.CLASS[m.cls], L = promo(m, no);
     page(`<div class="pg"><header class="top hd">${face(m.id, 'xl')}<div><p class="act">전직</p><h1>${D.WHO[m.id].n}</h1><p class="when">${L.length > 1 ? `${o.n}에서 한 길을 고릅니다. 부를 수 있는 병사와 책략이 달라집니다.` : `${o.n}에서 한 걸음 더 나아갑니다.`}</p></div></header><div class="cols">${L.map(k => { const c = D.CLASS[k], df = (a, b) => `${a}${b > a ? ` → <em>${b}</em>` : b < a ? ` → ${b}` : ''}`; return `<button class="pick card" data-k="${k}"><h3>${c.n}</h3><p>${c.d}</p><span class="sp">${c.hire.map(h => spr(h)).join('')}</span><dl class="gd"><dt>공격</dt><dd>${df(o.at, c.at)}</dd><dt>방어</dt><dd>${df(o.df, c.df)}</dd><dt>이동</dt><dd>${df(o.mv, c.mv)}</dd><dt>북소리</dt><dd>${df(o.R, c.R)}칸, 공격 +${c.A}, 방어 +${c.D}</dd><dt>병사</dt><dd>${c.hire.map(h => D.TROOP[h].n).join(', ')} (최대 ${c.slots}부대)</dd><dt>책략</dt><dd>${c.skills.map(([s, l]) => `${o.skills.some(q => q[0] === s) ? D.SKILL[s].n : `<em>${D.SKILL[s].n}</em>`}${l > m.lvl ? ` (레벨 ${l})` : ''}`).join(', ')}</dd></dl><span class="ch">이 길로</span></button>`; }).join('')}</div></div>`);
     for (const b of $('scr').querySelectorAll('[data-k]')) b.onclick = () => { m.cls = b.dataset.k; sfx.drum(4); sfx.up(); go(); };
   }
   function placeScr() {
-    const no = STG().no, P = D.STOPS[no]; if (!P) { G.step = 'brief'; return go(); }
+    tune('title'); const no = STG().no, P = D.STOPS[no]; if (!P) { G.step = 'brief'; return go(); }
     page(`<div class="pg"><header class="top"><h1>${P.h}</h1><p class="when">${P.t} 지금 군자금은 ${G.gold}입니다.</p></header><div class="two"><div class="wm">${P.list.map(p => pin(p.at, p.n)).join('')}</div><div class="col">${P.list.map((p, i) => `<button class="pick card" data-p="${i}" ${G.gold < p.cost ? 'disabled' : ''}><h3>${p.n}</h3><p>${p.d}${p.cost ? ` (군자금 ${p.cost})` : ''}</p><p><em>${p.get}</em></p></button>`).join('')}</div></div></div>`); $('scr').querySelector('.wm').prepend(A.world(P.own === 'niuzhu' ? D.OWN.niuzhu : ownOf(D.STAGES.find(s => s.id === P.own) || STG())));
     for (const b of $('scr').querySelectorAll('[data-p]')) b.onclick = () => { const p = P.list[b.dataset.p]; G.gold += (p.gold || 0) - p.cost; if (p.flag) G.flags[p.flag] = true; G.flags['stop' + no] = true; G.step = 'brief'; save(); talk(p.say, p.n, go); };
   }
-  function talk(lines, head, then) { page(`<div class="pg nr"><header class="top"><h1>${head}</h1></header>${lines.map(([w, t]) => `<div class="card ln${w === 'none' ? ' na' : ''}">${w === 'none' ? '' : face(w)}<div>${w === 'none' ? '' : `<h3 class="n-${D.WHO[w].nat}">${D.WHO[w].n}</h3>`}<p>${t}</p></div></div>`).join('')}</div><footer><span></span><button class="go" id="nx">계속</button></footer>`); $('nx').onclick = then; }
+  function talk(lines, head, then) { tune('story'); page(`<div class="pg nr"><header class="top"><h1>${head}</h1></header>${lines.map(([w, t]) => `<div class="card ln${w === 'none' ? ' na' : ''}">${w === 'none' ? '' : face(w)}<div>${w === 'none' ? '' : `<h3 class="n-${D.WHO[w].nat}">${D.WHO[w].n}</h3>`}<p>${t}</p></div></div>`).join('')}</div><footer><span></span><button class="go" id="nx">계속</button></footer>`); $('nx').onclick = then; }
   async function endScr() { // 결말
-    $('scr').hidden = true; await pic('e_open'); let first = true; for (const l of [D.EPILOGUE(G.flags)]) await say2(l); void first;
+    veil = ''; tune('end'); $('scr').hidden = true; await pic('e_open'); let first = true; for (const l of [D.EPILOGUE(G.flags)]) await say2(l); void first;
     page(`<div class="fin"><h1>붉은 두건</h1><p>대장은 홀로 달리지 않는다</p><p class="mu">28화를 모두 마쳤습니다. 끝까지 함께해 주셔서 고맙습니다.</p><div><button id="st">전체 이야기</button><button class="go" id="hm">처음 화면</button></div></div>`, 'e_drum'); $('hm').onclick = titleScr; $('st').onclick = storyScr;
   }
   async function say2(lines) { let cur = [], sk = false; for (const l of [...lines, null]) { if (Array.isArray(l)) { cur.push(l); continue; } if (cur.length && !sk) sk = await talkBox(cur); cur = []; if (l && l.art) await pic(l.art); } await wait(600); }
 
   // 전체 이야기와 인물
   function storyScr() {
+    if (scene !== 'end') tune('title');
     const o = load(), max = o ? o.i : 0; let n = 0; page(`<div class="pg"><header class="top"><h1>전체 이야기</h1><p class="when">손견의 죽음까지는 역사 그대로입니다. 달라지는 것은 하나, 열일곱 손책이 그 자리에서 아버지의 마지막 말을 들었다는 것뿐입니다. 큰 전쟁은 모두 역사대로 일어나고, 그 작은 차이가 조금씩 쌓여 천하통일에 이릅니다. 결말까지 적혀 있으니 먼저 플레이하실 분은 나중에 보세요.</p><p class="lg">${Object.entries(D.NATION).map(([k, v]) => `${chip(k)}${v}`).join('')}</p></header>
     ${D.STORY.map((a, k) => `<section class="acts"><h2>${a.act}<small>${a.y}</small></h2><p>${a.sum}</p><div class="two"><div class="wm" data-w="${k}">${towns()}</div><div class="col">${a.b.map(b => { n++; const st = D.STAGES[n - 1]; return `<div class="bt2"><h3>${chip(b[2])}${n}. ${st.title}<small>${b[0]} · ${b[1]} · ${b[3]}</small></h3><p><span>역사</span>${b[4]}</p><p><span>이 이야기</span>${b[5]}</p></div>`; }).join('')}</div></div></section>`).join('')}</div><footer><span></span><button class="go" id="hm">처음 화면</button></footer>`);
     for (const e of $('scr').querySelectorAll('[data-w]')) e.prepend(A.world(D.STORY[e.dataset.w].own)); $('hm').onclick = titleScr;
