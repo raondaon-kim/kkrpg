@@ -58,4 +58,33 @@
     const free = best('t'); for (const k of free) own[k] = ''; ids.forEach(id => { if (free.length) own[free.shift()] = id; });
   };
   D.J = J;
+  // 물건 그림. 32칸 네모 안에 그린 선과 면
+  const g = (d, o = '') => `<path d="${d}" ${o}/>`, F = 'fill="currentColor" stroke="none"', S2 = 'stroke-width="2.4"';
+  D.ICON = {
+    sword: g('M25 4l3-0-0 3L14 21l-3-3z', F) + g('M8 17l7 7M11 21l-6 6') + g('M4 26l2 2', S2),
+    blade: g('M27 4c1 6-3 13-13 18l-3-3C17 13 20 7 27 4z', F) + g('M8 18l6 6M11 21l-4 4') + '<circle cx="5.500" cy="26.500" r="2"/>',
+    spear: g('M28 4l-2.500 8.500L22 14l-4-4 1.500-3.500z', F) + g('M20 12L4 28') + g('M17 11c-2 2-1 4 0 4s4 2 6-1'),
+    halberd: g('M28 4l-3 7-4-4z', F) + g('M23 9L4 28') + g('M14 8c1 6 4 9 10 10-1-3-2-4-4-6s-3-3-6-4z', F),
+    axe: g('M6 28L22 8') + g('M15 5c6-2 11 1 13 8-4-1-6 0-8 3l-6-5c2-2 2-4 1-6z', F),
+    glaive: g('M29 3c-1 8-5 13-11 15l-3-3c3-2 4-4 5-7 3 0 6-2 9-5z', F) + g('M16 16L4 28') + g('M14 14l5 5') + g('M12 20c-3 0-4 2-4 4'),
+    twin: g('M26 4h2v2L12 22l-2-2zM6 4H4v2l16 16 2-2z', F) + g('M7 19l6 6M25 19l-6 6M9 23l-4 4M23 23l4 4'),
+    bow: g('M8 5c12 1 18 7 19 19') + g('M8 5l19 19', 'stroke-width="1"') + g('M5 27L22 10') + g('M26 6l-1.500 6L20 7.500z', F) + g('M5 23v4h4'),
+    armor: g('M11 4L5 7l1 7 3-1v13h14V13l3 1 1-7-6-3c-1 3-9 3-10 0z', 'fill="currentColor" fill-opacity=".28"') + g('M9 14h14M9 18h14M9 22h14M13 14v12M19 14v12', 'stroke-width="1.100"'),
+    shield: g('M16 3c4 2 7 3 11 3 0 11-3 18-11 23C8 24 5 17 5 6c4 0 7-1 11-3z', 'fill="currentColor" fill-opacity=".28"') + g('M16 3v26M5.500 13h21') + '<circle cx="16" cy="13" r="3.500" fill="currentColor" stroke="none"/>',
+    helm: g('M6 19C6 10 10 7 16 7s10 3 10 12z', 'fill="currentColor" fill-opacity=".28"') + g('M4 19h24M16 7V3M7 19l1 8c2-1 3-2 3-4M25 19l-1 8c-2-1-3-2-3-4M16 7v12') + g('M16 3c3-1 5 0 6 2-2 0-4 0-6 1z', F),
+    drum: g('M5 27L20 12', S2) + '<ellipse cx="23" cy="9" rx="5" ry="4" transform="rotate(-45 23 9)" fill="currentColor" stroke="none"/>' + g('M27 27L16.500 16.500M7 5l3 3', S2) + '<ellipse cx="9" cy="8" rx="4.500" ry="3.500" transform="rotate(45 9 8)" fill="currentColor" stroke="none"/>',
+    letter: g('M4 8h24v17H4z', 'fill="currentColor" fill-opacity=".2"') + g('M4 8l12 10L28 8M4 25l9-9M28 25l-9-9') + '<circle cx="16" cy="18" r="3" fill="currentColor" stroke="none"/>',
+    book: g('M7 4h18v24H7z', 'fill="currentColor" fill-opacity=".25"') + g('M11 4v24M7 9h4M7 14h4M7 19h4M7 24h4') + g('M16 8h5v11h-5z', F),
+    horn: g('M4 21c9 2 16-3 20-15l5 5c-5 12-14 16-24 14z', 'fill="currentColor" fill-opacity=".35"') + g('M22 8l5 5M12 20l2 4M17 16l4 4') + g('M8 21c0 6 5 7 8 6'),
+    lamp: g('M16 3c1 6 8 9 8 16 0 5-4 8-8 8s-8-3-8-8c0-4 3-5 4-9 2 1 3 2 3 4 1-3 2-6 1-11z', 'fill="currentColor" fill-opacity=".35"') + g('M16 17c1 3 4 4 4 7 0 2-2 3-4 3s-4-1-4-3c0-3 3-4 4-7z', F),
+    lute: g('M4 22L24 5l4 4L10 28c-3 1-7-3-6-6z', 'fill="currentColor" fill-opacity=".28"') + g('M7 24L26 7M9 26L27 9', 'stroke-width="1"') + g('M12 15l5 6M17 11l5 5') + g('M23 3l6 6', S2),
+    flag: g('M7 3v26', S2) + g('M8 5c7-3 11 3 19 0-1 5 0 8 1 12-8 3-12-3-20 0z', 'fill="currentColor" fill-opacity=".4"') + g('M14 9l7 5', 'stroke-width="1.200"'),
+    bell: g('M16 5c5 0 7 4 7 9 0 4 1 6 3 8H6c2-2 3-4 3-8 0-5 2-9 7-9z', 'fill="currentColor" fill-opacity=".35"') + g('M16 2v3M9.500 13h13') + '<circle cx="16" cy="25.500" r="2.500" fill="currentColor" stroke="none"/>',
+    map: g('M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3z', 'fill="currentColor" fill-opacity=".22"') + g('M12 5v19M20 8v19', 'stroke-width="1.200"') + g('M7 19c4-6 6 2 9-3s5-2 9-6'),
+    feather: g('M27 4C15 5 8 12 7 23c10 1 18-6 20-19z', 'fill="currentColor" fill-opacity=".35"') + g('M4 28L22 9M10 21l8 0M13 17l8-1M10 21l0-7', 'stroke-width="1.400"'),
+    horse: g('M9 28c0-7 2-10 5-12l-6 1-3-4 9-7 2-4 3 4c6 2 9 8 8 22z', 'fill="currentColor" fill-opacity=".35"') + g('M19 6c5 4 6 12 5 22M15 9h.500', S2),
+    stone: g('M4 27l3-7 5-1 3 8zM13 27l2-10 6-2 4 5 1 7zM8 19l3-8 6-1 2 5-4 2-3 3z', 'fill="currentColor" fill-opacity=".32"'),
+    fan: g('M16 24C6 21 3 12 5 5c3 1 5 3 6 5 0-3 2-6 5-7 3 1 5 4 5 7 1-2 3-4 6-5 2 7-1 16-11 19z', 'fill="currentColor" fill-opacity=".32"') + g('M16 29V8M16 24L9 10M16 24l7-14', 'stroke-width="1.200"'),
+    seal: g('M7 15h18v12H7z', 'fill="currentColor" fill-opacity=".4"') + g('M10 15c0-7 3-10 6-10s6 3 6 10M13 9c2 2 4 2 6 0') + g('M11 19h10v4H11z', 'stroke-width="1.200"'),
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

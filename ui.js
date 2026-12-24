@@ -10,7 +10,7 @@
   // ── 저장 ─────────────────────────────
   const KEY = 'kkrpg-wu-v2', OPT = 'kkrpg-opt';
   let G = null;
-  const fresh = () => ({ i: 0, step: 'brief', party: JSON.parse(JSON.stringify(D.PARTY)), gold: D.GOLD, flags: {}, log: [] });
+  const fresh = () => ({ i: 0, step: 'brief', party: JSON.parse(JSON.stringify(D.PARTY)), gold: D.GOLD, flags: {}, log: [], own: {}, fresh: [] });
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }, fetch_ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const save = () => { store(KEY, G); }, load = () => fetch_(KEY);
 
@@ -133,7 +133,7 @@
   function info(u, acts = []) {
     const el = $('info'); if (!u) { el.innerHTML = `<p class="hint">${busy ? (S && S.side === 'E' ? '적의 움직임을 지켜보는 중' : '') : '내 부대를 누르고 갈 곳을 고르면 바로 옆에 명령이 뜹니다. 금색 점선 안쪽이 북소리가 닿는 범위이고, 그 안의 병사에게는 노란 점이 켜집니다. 오른쪽 클릭은 취소입니다.'}</p>`; return; }
     const s = C.stats(S, u), i = C.info(u), t = C.ter(S, u.x, u.y), c = C.cmdOf(S, u);
-    el.innerHTML = `${face(u.who)}<div class="tx"><h3>${uname(u)}<small>${u.isCmd ? D.CLASS[u.cls].n + ' · 레벨 ' + u.lvl : cname(u) + '의 부대'}</small></h3><div class="st"><span>병력 <b>${u.hp}/10</b></span><span>공격 <b>${s.at}${sg(s.A)}</b></span><span>방어 <b>${s.df}${sg(s.D)}</b></span><span>이동 <b>${i.mv}</b></span><span>${t.n} <b>방어 ${t.def}%</b></span>${u.isCmd && u.side === 'P' ? `<span>경험 <b>${u.xp}/${C.need(u)}</b></span><span>책략치 <b>${u.mp}/${C.maxMp(u)}</b></span>` : ''}${!u.isCmd && c.hp > 0 && !s.lit ? `<span class="wa">${u.deb && u.deb.mute ? '마음이 흔들림' : '북소리가 닿지 않음'}</span>` : ''}${u.deb && u.deb.slow ? `<span class="wa">이동 −${u.deb.slow}</span>` : ''}${u.deb && u.deb.A ? `<span class="wa">공격 ${u.deb.A}</span>` : ''}${u.isCmd && C.skillsOf(u).length ? `<span>책략 <b>${C.skillsOf(u).map(k => D.SKILL[k].n).join(' · ')}</b></span>` : ''}</div></div>`;
+    el.innerHTML = `${face(u.who)}<div class="tx"><h3>${uname(u)}<small>${u.isCmd ? D.CLASS[u.cls].n + ' · 레벨 ' + u.lvl : cname(u) + '의 부대'}</small></h3><div class="st"><span>병력 <b>${u.hp}/10</b></span><span>공격 <b>${s.at}${sg(s.A)}</b></span><span>방어 <b>${s.df}${sg(s.D)}</b></span><span>이동 <b>${i.mv}</b></span><span>${t.n} <b>방어 ${t.def}%</b></span>${u.isCmd && u.side === 'P' ? `<span>경험 <b>${u.xp}/${C.need(u)}</b></span><span>책략치 <b>${u.mp}/${C.maxMp(u)}</b></span>` : ''}${!u.isCmd && c.hp > 0 && !s.lit ? `<span class="wa">${u.deb && u.deb.mute ? '마음이 흔들림' : '북소리가 닿지 않음'}</span>` : ''}${u.deb && u.deb.slow ? `<span class="wa">이동 −${u.deb.slow}</span>` : ''}${u.deb && u.deb.A ? `<span class="wa">공격 ${u.deb.A}</span>` : ''}${u.gear && u.gear.l.length ? `<span class="gr">아이템 <b>${u.gear.l.map(k => D.ITEM[k].n).join(', ')}</b></span>` : ''}${u.isCmd && C.skillsOf(u).length ? `<span>책략 <b>${C.skillsOf(u).map(k => D.SKILL[k].n).join(' · ')}</b></span>` : ''}</div></div>`;
   }
   function hud() { $('ttl').firstChild.textContent = `${S.stage.no}화 ${S.stage.title}`; $('sub').textContent = `${S.stage.year} ${S.stage.place} · ${S.turn}턴 · ${{ P: '아군', A: '우군', E: '적군' }[S.side]} 차례`; for (const i of ['bEnd', 'bNext', 'bGoal']) $(i).disabled = busy; $('gl').innerHTML = `<b>목표</b> ${S.goal}${S.win.turns ? ` (${S.turn}/${S.win.turns}턴)` : S.loseIf.turn ? ` (${S.turn}/${S.loseIf.turn}턴)` : ''}`; }
   async function note(h, p, ms = 900, k = '') { const n = $('note'); n.className = k; n.innerHTML = `<h2>${h}</h2>${p ? `<p>${p}</p>` : ''}`; n.hidden = false; await wait(ms); n.hidden = true; }
@@ -401,9 +401,9 @@
 
   function titleScr() {
     S = null; tune('title'); const o = load(), s = page(`<div id="tt"><div class="tb"><h1>붉은 두건</h1><p>손가 삼대, 강동에서 천하까지</p><div class="bt">${o ? `<button class="go" id="ct">이어하기<small>${o.step === 'end' ? '결말' : (D.STAGES[o.i] || {}).no + '화 ' + (D.STAGES[o.i] || {}).title}</small></button>` : ''}<button class="${o ? '' : 'go'}" id="nw">처음부터</button><button id="st">전체 이야기</button><button id="wh">인물</button><div class="pair"><button id="au">소리</button><button id="cr">만든 재료</button></div></div></div></div>`); $('au').onclick = audio; $('cr').onclick = creditScr;
-    let sure = false; $('nw').onclick = e => { if (o && !sure) { sure = true; e.target.textContent = '저장을 지우고 시작'; return; } G = fresh(); go(); }; if (o) $('ct').onclick = () => { G = o; go(); }; $('st').onclick = storyScr; $('wh').onclick = whoScr;
+    let sure = false; $('nw').onclick = e => { if (o && !sure) { sure = true; e.target.textContent = '저장을 지우고 시작'; return; } gone = []; G = fresh(); go(); }; if (o) $('ct').onclick = () => { G = o; go(); }; $('st').onclick = storyScr; $('wh').onclick = whoScr;
   }
-  const go = () => { save(); A.no = G.i < D.STAGES.length ? STG().no : 28; ({ brief, hire: () => hire(G.i), adv: advance, map: placeScr, end: endScr }[G.step] || titleScr)(); };
+  const go = () => { save(); A.no = G.i < D.STAGES.length ? STG().no : 28; ({ brief, hire: () => hire(G.i), adv: advance, map: placeScr, shop: shopScr, end: endScr }[G.step] || titleScr)(); };
 
   // 전투 전 설명: 언제, 어디서, 왜 싸우는가
   function brief() {
@@ -415,23 +415,62 @@
   }
 
   const price = k => Math.round(D.TROOP[k].cost * (G.flags.discount ? .7 : 1) / 10) * 10;
+  // ── 군기고: 물건을 사고 장수에게 채운다 ─────────────────────────────
+  let tab = 'all', gone = [];
+  const ico = k => { const t = D.ITEM[k]; return `<span class="it t${t.tier}"><svg viewBox="0 0 32 32" aria-hidden="true">${D.ICON[t.icon]}</svg></span>`; };
+  const knows = (m, k) => { const t = D.ITEM[k]; return !!(m && t.add && D.CLASS[m.cls].skills.some(s => s[0] === t.sk && m.lvl >= s[1])); };
+  const eff = (k, m) => knows(m, k) ? `이미 아는 책략이라 책략치 +${D.SKILL[D.ITEM[k].sk].c}` : D.effect(D.ITEM[k]);
+  const slotBtns = m => { const w = D.worn(G.own, m.id); return `<div class="gs">${Object.entries(D.PART).map(([p, n]) => `<button data-s="${m.id},${p}" aria-label="${D.WHO[m.id].n} ${n} ${w[p] ? D.ITEM[w[p]].n : '비어 있음'}">${w[p] ? ico(w[p]) : '<span class="it no"></span>'}<span>${w[p] ? D.ITEM[w[p]].n : `${n} 없음`}</span></button>`).join('')}</div>`; };
+  const tidy = () => { G.own = G.own || {}; G.fresh = G.fresh || []; for (const b of D.homecoming(G.own, STG().no)) gone.push(b); };
+  const crew = () => { const L = lineup(STG()).P, st = STG(); const bare = (st.bare || []).map(i => G.party.find(m => m.id === i)).filter(Boolean), A_ = [...bare, ...L]; return [A_, G.party.filter(m => !A_.includes(m) && D.around(m.id, st.no))]; };
+  function dlg(h, rows, on) { // 고르는 창
+    const el = $('dlg'); el.innerHTML = `<div class="bx" role="dialog" aria-label="${h}"><h3>${h}</h3><div class="ls">${rows.join('') || '<p class="mu">고를 것이 없습니다.</p>'}</div><button id="dX">닫기</button></div>`; el.hidden = false;
+    const shut_ = () => { el.hidden = true; }; el.onclick = e => { if (e.target === el) shut_(); }; $('dX').onclick = shut_; for (const b of el.querySelectorAll('[data-v]')) b.onclick = () => { shut_(); on(b.dataset.v); }; (el.querySelector('[data-v]') || $('dX')).focus();
+  }
+  function pickItem(m, p, done) { // 장수의 빈칸에 채울 물건
+    const now = D.worn(G.own, m.id)[p], l = Object.keys(G.own).filter(k => D.ITEM[k].part === p).sort((a, b) => D.ITEM[b].no - D.ITEM[a].no);
+    dlg(`${D.WHO[m.id].n}의 ${D.PART[p]}`, [...(now ? [`<button data-v="-"><span class="it no"></span><span><b>벗어서 보관함에 둔다</b></span></button>`] : []), ...l.map(k => `<button data-v="${k}" ${k === now ? 'disabled' : ''}>${ico(k)}<span><b>${D.ITEM[k].n}</b><small>${eff(k, m)}</small></span><i>${k === now ? '차고 있음' : G.own[k] ? D.WHO[G.own[k]].n : '보관함'}</i></button>`)], v => { if (v === '-') G.own[now] = ''; else D.equip(G.own, v, m.id); sfx.pick(); save(); done(); });
+  }
+  function pickWho(k, done) { // 물건을 받을 장수
+    const p = D.ITEM[k].part, [a, b] = crew(), row = m => { const w = D.worn(G.own, m.id)[p]; return `<button data-v="${m.id}" ${G.own[k] === m.id ? 'disabled' : ''}>${face(m.id)}<span><b>${D.WHO[m.id].n}</b><small>${w ? `지금은 ${D.ITEM[w].n} (${eff(w, m)})` : `${D.PART[p]} 없음`}${knows(m, k) ? '. ' + eff(k, m) : ''}</small></span><i>${b.includes(m) ? '이번에는 쉼' : ''}</i></button>`; };
+    dlg(`${D.J(D.ITEM[k].n, '을', '를')} 누구에게 줄까`, [...a, ...b].map(row), v => { D.equip(G.own, k, v); sfx.pick(); save(); done(); });
+  }
+  const wire = (root, again) => { for (const b of root.querySelectorAll('[data-s]')) b.onclick = () => { const [id, p] = b.dataset.s.split(','); pickItem(G.party.find(m => m.id === id), p, again); }; };
+  function shopScr() {
+    tune('story'); const st = STG(); if (!G.i) { G.step = 'brief'; return go(); } D.muster(G.party, st); tidy();
+    const show = () => {
+      const y = $('scr').scrollTop, [on, off] = crew(), all = D.goods(G.i), news = all.filter(k => D.ITEM[k].no === G.i), old = all.filter(k => D.ITEM[k].no < G.i && !(k in G.own)).sort((a, b) => D.ITEM[b].no - D.ITEM[a].no), stock = tab === 'all' ? old : old.filter(k => D.ITEM[k].part === tab), bag = Object.keys(G.own).filter(k => !G.own[k]).sort((a, b) => D.ITEM[b].no - D.ITEM[a].no);
+      const row = k => { const t = D.ITEM[k], own = k in G.own; return `<div class="gd1${own ? ' own' : ''}">${ico(k)}<div><b>${t.n}</b><small class="ef">${D.effect(t)}</small><small>${t.d}</small></div>${own ? `<span class="ac"><button data-g="${k}">${G.own[k] ? D.WHO[G.own[k]].n : '보관함'}</button>${G.fresh.includes(k) ? `<button data-r="${k}">무르기</button>` : ''}</span>` : `<button class="by" data-b="${k}" ${G.gold < t.cost ? 'disabled' : ''}><i>${t.cost}</i>사기</button>`}</div>`; };
+      const man = m => `<section class="gm">${face(m.id)}<div><h3>${D.WHO[m.id].n}<small>${D.CLASS[m.cls].n}, 레벨 ${m.lvl}</small></h3>${slotBtns(m)}</div></section>`;
+      page(`<div class="pg shop"><header class="top"><p class="act">${st.no}화 ${st.title}</p><h1>군기고</h1><p class="when">전투가 끝날 때마다 새 아이템이 들어옵니다. 하나씩뿐입니다.</p></header>
+      ${gone.length ? `<div class="card nb">${gone.map(([k, w]) => `<p>${D.J(D.WHO[w].n, '이', '가')} 떠나며 남긴 <b>${D.J(D.ITEM[k].n, '을', '를')}</b> 보관함에 넣어 두었습니다.</p>`).join('')}</div>` : ''}
+      <div class="two"><div class="col"><div class="card"><h2>새로 들어온 아이템</h2>${news.map(row).join('')}</div>${old.length ? `<div class="card"><h2>지난 아이템</h2><div class="tabs">${[['all', '모두'], ...Object.entries(D.PART)].map(([k, n]) => `<button data-t="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>${stock.map(row).join('') || '<p class="mu">남은 아이템이 없습니다.</p>'}</div>` : ''}</div>
+      <div class="col"><div class="card"><h2>이번에 나설 장수</h2>${on.map(man).join('')}</div>${bag.length ? `<div class="card"><h2>보관함</h2><div class="bag">${bag.map(k => `<button data-g="${k}">${ico(k)}<span>${D.ITEM[k].n}</span></button>`).join('')}</div></div>` : ''}${off.length ? `<div class="card"><h2>이번에는 쉬는 장수</h2>${off.map(man).join('')}</div>` : ''}</div></div></div>
+      <footer><span class="gold">군자금 <b>${G.gold}</b></span><button id="ae" ${Object.keys(G.own).length ? '' : 'disabled'}>알아서 장착</button><button class="go" id="nx">전투 준비</button></footer>`); $('scr').scrollTop = y;
+      const s = $('scr'), q = (a, f) => { for (const b of s.querySelectorAll(`[data-${a}]`)) b.onclick = () => f(b.dataset[a]); }; wire(s, show);
+      q('t', v => { tab = v; show(); }); q('g', k => pickWho(k, show)); q('b', k => { G.gold -= D.ITEM[k].cost; G.own[k] = ''; G.fresh.push(k); sfx.up(); save(); show(); pickWho(k, show); });
+      q('r', k => { G.gold += D.ITEM[k].cost; delete G.own[k]; G.fresh = G.fresh.filter(x => x !== k); sfx.pick(); save(); show(); });
+      $('ae').onclick = () => { D.autoEquip(G.own, on.map(m => m.id)); sfx.drum(1); save(); show(); }; $('nx').onclick = () => { gone = []; G.step = 'brief'; go(); };
+    }; show();
+  }
+
   function lineup(st) { const ids = Object.keys(st.start), late = []; for (const e of st.events) for (const d of e.do) if (d.spawn && d.spawn.side === 'P' && !ids.includes(d.spawn.id) && !late.includes(d.spawn.id)) late.push(d.spawn.id); const f = id => G.party.find(m => m.id === id); return { P: [...ids, ...late].map(f).filter(m => m && !(st.bare || []).includes(m.id)), late: late.map(f) }; }
   function hire(i) {
-    tune('story'); const st = D.STAGES[i]; D.muster(G.party, st); const { P, late } = lineup(st), max = m => Math.min(D.CLASS[m.cls].slots, st.cap || 9);
+    tune('story'); const st = D.STAGES[i]; D.muster(G.party, st); tidy(); const { P, late } = lineup(st), max = m => Math.min(D.CLASS[m.cls].slots, st.cap || 9);
     for (const m of P) m.troops = m.troops.filter(k => D.CLASS[m.cls].hire.includes(k)).slice(0, max(m));
     const total = () => P.reduce((s, m) => s + m.troops.reduce((a, k) => a + price(k), 0), 0); while (total() > G.gold) { const m = P.reduce((a, b) => a.troops.length > b.troops.length ? a : b); m.troops.pop(); }
     const auto = () => { for (const m of P) m.troops = []; let ok = true; for (let q = 0; ok; q++) { ok = false; for (const m of P) { const c = D.CLASS[m.cls]; if (m.troops.length >= max(m)) continue; const l = [...c.hire], k = l[(q + (st.boats && c.hire.includes('navy') ? c.hire.indexOf('navy') * (q % 2) : 0)) % l.length], pick = total() + price(k) <= G.gold ? k : l.filter(x => total() + price(x) <= G.gold).sort((a, b) => price(b) - price(a))[0]; if (pick) { m.troops.push(pick); ok = true; } } } };
     const show = () => {
       const left = G.gold - total(), y = $('scr').scrollTop;
       page(`<div class="pg"><header class="top"><p class="act">${st.no}화 ${st.title}</p><h1>부대 편성</h1><p class="when">고용한 병사는 이번 전투까지만 함께합니다. 위쪽 칸을 누르면 고용을 취소합니다.${G.flags.discount ? ' 오경의 도움으로 30% 할인됩니다.' : ''}${st.cap ? ` 이번에는 장수마다 ${st.cap}부대까지만 데려갈 수 있습니다.` : ''}${st.bare ? ' 손책은 부대 없이 혼자 시작합니다.' : ''}</p></header>
-      <div class="cols">${P.map((m, q) => { const c = D.CLASS[m.cls]; return `<section class="card cmd"><div class="hd">${face(m.id)}<div><h3>${D.WHO[m.id].n}<small>레벨 ${m.lvl}</small></h3><p>${c.n}${late.includes(m) ? ' · 전투 도중에 합류' : ''}</p><p class="mu">북소리 ${c.R}칸, 공격 +${c.A}, 방어 +${c.D}</p></div></div><div class="slots">${Array.from({ length: max(m) }, (_, k) => m.troops[k] ? `<button data-x="${q},${k}" title="${D.TROOP[m.troops[k]].n} 고용 취소" aria-label="${D.TROOP[m.troops[k]].n} 고용 취소">${spr(m.troops[k])}</button>` : '<span class="em"></span>').join('')}</div><div class="tr">${c.hire.map(k => { const t = D.TROOP[k]; return `<button data-a="${q},${k}" ${left < price(k) || m.troops.length >= max(m) ? 'disabled' : ''}>${spr(k)}<span><b>${t.n}</b><small>${t.d}. 공격 ${t.at}, 방어 ${t.df}, 이동 ${t.mv}</small></span><i>${price(k)}</i></button>`; }).join('')}</div></section>`; }).join('')}</div></div><footer><button id="hm">전투 설명</button><span class="gold">군자금 <b>${left}</b></span><button id="au">알아서 편성</button><button class="go" id="gg">출진</button></footer>`); $('scr').scrollTop = y;
+      <div class="cols">${P.map((m, q) => { const c = D.CLASS[m.cls]; return `<section class="card cmd"><div class="hd">${face(m.id)}<div><h3>${D.WHO[m.id].n}<small>레벨 ${m.lvl}</small></h3><p>${c.n}${late.includes(m) ? ' · 전투 도중에 합류' : ''}</p><p class="mu">북소리 ${c.R}칸, 공격 +${c.A}, 방어 +${c.D}${(g => g.A || g.D ? ` <em>(아이템 공격 +${g.A}, 방어 +${g.D})</em>` : '')(D.gear(G.own, m.id))}</p></div></div>${G.i ? slotBtns(m) : ''}<div class="slots">${Array.from({ length: max(m) }, (_, k) => m.troops[k] ? `<button data-x="${q},${k}" title="${D.TROOP[m.troops[k]].n} 고용 취소" aria-label="${D.TROOP[m.troops[k]].n} 고용 취소">${spr(m.troops[k])}</button>` : '<span class="em"></span>').join('')}</div><div class="tr">${c.hire.map(k => { const t = D.TROOP[k]; return `<button data-a="${q},${k}" ${left < price(k) || m.troops.length >= max(m) ? 'disabled' : ''}>${spr(k)}<span><b>${t.n}</b><small>${t.d}. 공격 ${t.at}, 방어 ${t.df}, 이동 ${t.mv}</small></span><i>${price(k)}</i></button>`; }).join('')}</div></section>`; }).join('')}</div></div><footer><span class="gold">군자금 <b>${left}</b></span><button id="hm">전투 설명</button>${G.i ? '<button id="sh">군기고</button>' : ''}<button id="au">알아서 편성</button><button class="go" id="gg">출진</button></footer>`); $('scr').scrollTop = y;
       for (const b of $('scr').querySelectorAll('[data-x]')) b.onclick = () => { const [q, k] = b.dataset.x.split(','); P[q].troops.splice(k, 1); sfx.pick(); show(); }; for (const b of $('scr').querySelectorAll('[data-a]')) b.onclick = () => { const [q, k] = b.dataset.a.split(','); P[q].troops.push(k); sfx.pick(); show(); };
-      $('hm').onclick = () => { G.step = 'brief'; go(); }; $('au').onclick = () => { auto(); sfx.drum(1); show(); }; $('gg').onclick = () => { save(); start(i, total()); };
+      wire($('scr'), show); if (G.i) $('sh').onclick = () => { G.step = 'shop'; go(); }; $('hm').onclick = () => { G.step = 'brief'; go(); }; $('au').onclick = () => { auto(); sfx.drum(1); show(); }; $('gg').onclick = () => { save(); start(i, total()); };
     }; if (!P.some(m => m.troops.length)) auto(); show();
   }
   async function start(i, cost) {
     const st = D.STAGES[i]; A.no = st.no; page(`<div class="ld"><h1>${st.no}화<span>${st.title}</span></h1><p>${st.year} · ${st.place}</p></div>`, (D.PIC[st.id] || [])[0] || '');
-    BGM.forget(); const Z = C.newBattle(st, G.party, G.flags); Z.big = ['luoyang', 'chengdu'].includes(st.id); Z.cost = cost; Z.cap = {}; const def = st.loseIf.flag === 'lost' ? 'wu' : (Z.units.find(u => u.side === 'E') || {}).nat; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'C') Z.cap[C.key(x, y)] = def; }));
+    BGM.forget(); D.outfit(G.party, G.own); const Z = C.newBattle(st, G.party, G.flags); Z.big = ['luoyang', 'chengdu'].includes(st.id); Z.cost = cost; Z.cap = {}; const def = st.loseIf.flag === 'lost' ? 'wu' : (Z.units.find(u => u.side === 'E') || {}).nat; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'C') Z.cap[C.key(x, y)] = def; }));
     await Promise.all([A.need(['map/' + st.id, 'unit/boat0_wu', 'fx/fire', 'fx/hit', 'fx/dust', 'fx/wave', ...Z.units.flatMap(u => [A.sprite(u.cls, u.nat, u.isCmd ? u.who : null), 'unit/boat0_' + u.nat, 'unit/boat1_' + u.nat, A.faceSrc(u.who)])]), wait(calm ? 0 : 900)]); for (const k of 'b_field b_forest b_hill b_river b_city b_farm b_snow'.split(' ')) A.img('bg/' + k);
     { const e = Z.units.filter(u => u.side === 'E'), m = e.reduce((s, u) => s + u.x, 0) / e.length, p = Z.units.filter(u => u.side !== 'E'), q = p.reduce((s, u) => s + u.x, 0) / p.length; for (const u of Z.units) u.left = u.side === 'E' ? q < u.x : m < u.x; }
     S = Z; glints = []; st.map.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'w' && (x * 7 + y * 5) % 3 === 0) glints.push([x * T + (x * 37 + y * 11) % T, y * V + (x * 13 + y * 29) % V, (x * 17 + y * 31) % 100 / 10]); }));
@@ -443,21 +482,21 @@
     const st = S.stage, gain = st.reward + S.kills * 3 + S.gold, ups = [], fought = S.units.filter(u => u.isCmd && u.side === 'P'), top = Math.max(...fought.map(u => u.lvl));
     for (const m of G.party) { const u = C.byId(S, m.id); if (u && u.side === 'P') { ups.push([m.id, m.lvl, u.lvl]); m.lvl = u.lvl; m.xp = u.xp; } else m.lvl = Math.max(m.lvl, Math.min(top - 1, m.lvl + 1)); } // 쉬는 장수도 조금씩 성장한다
     G.gold = Math.max(0, G.gold + gain - S.cost); for (const k in S.flags) if (!['lost', 'escaped', 'wind'].includes(k)) G.flags[k] = S.flags[k]; if (st.no === 3) { delete G.flags.fleet; delete G.flags.discount; }
-    const k = S.kills, lo = S.lost, tn = S.turn; S = null; G.i++; const nx = D.STAGES[G.i]; G.step = !nx ? 'end' : 'next'; const after = () => { G.step = G.party.some(m => promo(m, st.no)) ? 'adv' : nextStep(); }; if (nx) after(); save(); const next = () => go();
+    const k = S.kills, lo = S.lost, tn = S.turn; S = null; G.i++; G.fresh = []; const nx = D.STAGES[G.i]; G.step = !nx ? 'end' : 'next'; const after = () => { G.step = G.party.some(m => promo(m, st.no)) ? 'adv' : nextStep(); }; if (nx) after(); save(); const next = () => go();
     page(`<div class="pg nr"><header class="top"><p class="act">${st.no}화 ${st.title}</p><h1>승리</h1></header><div class="two"><div class="card"><dl class="gd"><dt>걸린 턴</dt><dd>${tn}</dd><dt>쓰러뜨린 병력</dt><dd>${k}</dd><dt>잃은 병력</dt><dd>${lo}</dd>${nx ? `<dt>받은 군자금</dt><dd>${gain}</dd>` : ''}</dl><div class="ups">${ups.filter(([id]) => D.around(id, st.no + 1) || id !== 'sunjian').map(([id, a, b]) => `<div>${face(id)}<span>${D.WHO[id].n}<br>${b > a ? `<em>${a} → ${b}</em>` : a}</span></div>`).join('')}</div></div><div class="card tx"><h3>역사에서는</h3><p>${st.history}</p></div></div></div><footer><span></span><button class="go" id="nx">계속</button></footer>`, (D.PIC[st.id] || [])[1] || ''); $('nx').onclick = next;
   }
   // 전직과 다음 단계
   const promo = (m, no) => { const p = D.PROMO[m.cls]; return p && p[0] <= no && D.around(m.id, no + 1) ? p[1] : null; };
-  const nextStep = () => D.STOPS[STG().no] && !G.flags['stop' + STG().no] ? 'map' : 'brief';
+  const nextStep = () => D.STOPS[STG().no] && !G.flags['stop' + STG().no] ? 'map' : 'shop';
   function advance() {
     tune('story'); const no = STG().no - 1, m = G.party.find(p => promo(p, no)); if (!m) { G.step = nextStep(); return go(); } const o = D.CLASS[m.cls], L = promo(m, no);
     page(`<div class="pg"><header class="top hd">${face(m.id, 'xl')}<div><p class="act">전직</p><h1>${D.WHO[m.id].n}</h1><p class="when">${L.length > 1 ? `${o.n}에서 한 길을 고릅니다. 부를 수 있는 병사와 책략이 달라집니다.` : `${o.n}에서 한 걸음 더 나아갑니다.`}</p></div></header><div class="cols">${L.map(k => { const c = D.CLASS[k], df = (a, b) => `${a}${b > a ? ` → <em>${b}</em>` : b < a ? ` → ${b}` : ''}`; return `<button class="pick card" data-k="${k}"><h3>${c.n}</h3><p>${c.d}</p><span class="sp">${c.hire.map(h => spr(h)).join('')}</span><dl class="gd"><dt>공격</dt><dd>${df(o.at, c.at)}</dd><dt>방어</dt><dd>${df(o.df, c.df)}</dd><dt>이동</dt><dd>${df(o.mv, c.mv)}</dd><dt>북소리</dt><dd>${df(o.R, c.R)}칸, 공격 +${c.A}, 방어 +${c.D}</dd><dt>병사</dt><dd>${c.hire.map(h => D.TROOP[h].n).join(', ')} (최대 ${c.slots}부대)</dd><dt>책략</dt><dd>${c.skills.map(([s, l]) => `${o.skills.some(q => q[0] === s) ? D.SKILL[s].n : `<em>${D.SKILL[s].n}</em>`}${l > m.lvl ? ` (레벨 ${l})` : ''}`).join(', ')}</dd></dl><span class="ch">이 길로</span></button>`; }).join('')}</div></div>`);
     for (const b of $('scr').querySelectorAll('[data-k]')) b.onclick = () => { m.cls = b.dataset.k; sfx.drum(4); sfx.up(); go(); };
   }
   function placeScr() {
-    tune('title'); const no = STG().no, P = D.STOPS[no]; if (!P) { G.step = 'brief'; return go(); }
+    tune('title'); const no = STG().no, P = D.STOPS[no]; if (!P) { G.step = 'shop'; return go(); }
     page(`<div class="pg"><header class="top"><h1>${P.h}</h1><p class="when">${P.t} 지금 군자금은 ${G.gold}입니다.</p></header><div class="two"><div class="wm">${P.list.map(p => pin(p.at, p.n)).join('')}</div><div class="col">${P.list.map((p, i) => `<button class="pick card" data-p="${i}" ${G.gold < p.cost ? 'disabled' : ''}><h3>${p.n}</h3><p>${p.d}${p.cost ? ` (군자금 ${p.cost})` : ''}</p><p><em>${p.get}</em></p></button>`).join('')}</div></div></div>`); $('scr').querySelector('.wm').prepend(A.world(P.own === 'niuzhu' ? D.OWN.niuzhu : ownOf(D.STAGES.find(s => s.id === P.own) || STG())));
-    for (const b of $('scr').querySelectorAll('[data-p]')) b.onclick = () => { const p = P.list[b.dataset.p]; G.gold += (p.gold || 0) - p.cost; if (p.flag) G.flags[p.flag] = true; G.flags['stop' + no] = true; G.step = 'brief'; save(); talk(p.say, p.n, go); };
+    for (const b of $('scr').querySelectorAll('[data-p]')) b.onclick = () => { const p = P.list[b.dataset.p]; G.gold += (p.gold || 0) - p.cost; if (p.flag) G.flags[p.flag] = true; G.flags['stop' + no] = true; G.step = 'shop'; save(); talk(p.say, p.n, go); };
   }
   function talk(lines, head, then) { tune('story'); page(`<div class="pg nr"><header class="top"><h1>${head}</h1></header>${lines.map(([w, t]) => `<div class="card ln${w === 'none' ? ' na' : ''}">${w === 'none' ? '' : face(w)}<div>${w === 'none' ? '' : `<h3 class="n-${D.WHO[w].nat}">${D.WHO[w].n}</h3>`}<p>${t}</p></div></div>`).join('')}</div><footer><span></span><button class="go" id="nx">계속</button></footer>`); $('nx').onclick = then; }
   async function endScr() { // 결말
