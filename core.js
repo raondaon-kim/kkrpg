@@ -16,7 +16,7 @@
   const troopsOf = (S, c) => S.units.filter(u => u.cmd === c.id && u.hp > 0);
   const ter = (S, x, y) => TERRAIN[S.map[y][x]];
   const inside = (S, x, y) => x >= 0 && y >= 0 && x < S.w && y < S.h;
-  const skillsOf = u => u.isCmd ? (CLASS[u.cls].skills || []).filter(s => u.lvl >= s[1]).map(s => s[0]).concat(u.extra || []) : [];
+  const skillsOf = u => u.isCmd ? (CLASS[u.cls].skills || []).filter(s => u.lvl >= s[1]).map(s => s[0]).concat(u.extra || []).filter((s, i, l) => l.indexOf(s) === i) : [];
   const need = c => 60 + c.lvl * 20; // 다음 레벨까지 필요한 경험치
   const maxMp = c => 10 + c.lvl * 2 + (c.plusMp || 0);
   const radius = c => CLASS[c.cls].R + (c.plusR || 0);
@@ -42,7 +42,7 @@
     };
     const nat = (root.DATA.WHO[def.who || def.id] || {}).nat || 'etc';
     const c = { id: def.id, who: def.who || def.id, name: def.name, title: def.title, nat: def.side === 'E' && nat === 'wu' ? 'etc' : nat, side: def.side, isCmd: true, cls, lvl, xp: member ? member.xp : 0, hp: 10, plusMp: def.mp || 0, extra: def.extra, ai: def.ai, wake: def.wake, flee: def.flee, solo: def.solo, done: false };
-    if (def.side === 'P') { const F = S.flags, k = (F.drill ? 1 : 0) + (F.drill2 ? 1 : 0); c.plusA = k; c.plusD = k; if (F.horn && def.id === 'sunce') c.plusR = 1; } c.mp = maxMp(c); [c.x, c.y] = spot(cx, cy, c); S.units.push(c);
+    if (def.side === 'P') { const F = S.flags, k = (F.drill ? 1 : 0) + (F.drill2 ? 1 : 0); c.plusA = k; c.plusD = k; if (F.horn && def.id === 'sunce') c.plusR = 1; const g = member && member.gear; if (g) { c.gear = g; c.plusA += g.A; c.plusD += g.D; c.plusMp += g.mp; if (g.sk) { if (CLASS[cls].skills.some(s => s[0] === g.sk && lvl >= s[1])) c.plusMp += root.DATA.SKILL[g.sk].c; else c.extra = [...(c.extra || []), g.sk]; } } } c.mp = maxMp(c); [c.x, c.y] = spot(cx, cy, c); S.units.push(c);
     (def.bare ? [] : member ? member.troops.slice(0, S.stage.cap || 9) : def.troops).forEach((k, i) => {
       const u = { id: def.id + '_' + i, cmd: c.id, who: { wu: 'wusoldier', wei: 'weisoldier', shu: 'shusoldier' }[c.nat] || 'soldier', nat: c.nat, side: def.side, cls: k, hp: 10, done: false };
       [u.x, u.y] = spot(c.x, c.y, u); S.units.push(u);
@@ -75,7 +75,7 @@
     if (lit) { A += CLASS[c.cls].A + (c.plusA || 0); D += CLASS[c.cls].D + (c.plusD || 0); }
     A += (u.bufA || 0) + (u.deb && u.deb.A || 0); D += u.bufD || 0;
     if (u.x != null && ter(S, u.x, u.y).water) { if (i.type === 'navy') { A += 5; D += 5; } else if (afloat(S, u)) A -= 4; }
-    return { at: i.at + Math.round(lv * k), df: i.df + Math.round(lv * k * 0.8), A, D, lit };
+    const g = u.isCmd && u.gear; return { at: i.at + Math.round(lv * k) + (g ? g.at : 0), df: i.df + Math.round(lv * k * 0.8) + (g ? g.df : 0), A, D, lit };
   }
 
   function forecast(S, a, d, ax = a.x, ay = a.y) {
